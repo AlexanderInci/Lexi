@@ -18,7 +18,7 @@ enum Uninstall {
             home.appendingPathComponent("Library/Application Support/Lexi"),      // hämtade röster
         ]
         // De nedladdade hjärnorna (MLX-modeller).
-        for model in [DeepThinking.modelID, MLXBrain.defaultModel] {
+        for model in [DeepThinking.modelID, MLXBrain.defaultModel] + DeepThinking.earlierModelIDs {
             items.append(home.appendingPathComponent(".cache/huggingface/hub/models--" + model.replacingOccurrences(of: "/", with: "--")))
         }
         return items.filter { FileManager.default.fileExists(atPath: $0.path) }

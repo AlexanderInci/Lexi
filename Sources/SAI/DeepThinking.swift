@@ -5,12 +5,16 @@ import Foundation
 /// första gången en svår fråga kommer, och ligger sedan kvar på datorn.
 enum DeepThinking {
     /// Största modell som får plats bredvid allt annat: med 32 GB eller mer en blandmodell (26B, 4B aktiva),
-    /// annars en 12B-modell (cirka 8 GB).
+    /// annars Qwen3.5-9B (cirka 5,6 GB). I våra tester valde Qwen verktyg rätt oftare och svarade
+    /// snabbare än Gemma 3 12B, som Lexi använde förut.
     static var modelID: String {
         ProcessInfo.processInfo.physicalMemory >= 32 * 1_073_741_824
             ? "mlx-community/gemma-4-26b-a4b-it-4bit"
-            : "mlx-community/gemma-3-12b-it-4bit"
+            : "mlx-community/Qwen3.5-9B-4bit"
     }
+
+    /// Stora hjärnor som tidigare versioner laddade ner. Avinstallationen tar bort dem också.
+    static let earlierModelIDs = ["mlx-community/gemma-3-12b-it-4bit"]
 
     enum State { case notStarted, loading, ready, failed }
 
