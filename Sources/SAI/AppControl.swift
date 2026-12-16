@@ -90,7 +90,7 @@ enum AppControl {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
             }
             // Läses upp direkt: det finns inget annat sätt, så hjärnan ska inte försöka igen.
-            throw ToolError("Jag har inte behörighet att styra program. Slå på reglaget för SAI under Tillgänglighet i fönstret jag öppnade, och be mig sedan igen.", asksUser: true)
+            throw ToolError("Jag har inte behörighet att styra program. Slå på reglaget för SAI under Tillgänglighet i fönstret jag öppnade, och be mig sedan igen. Du kan också säga Sai, ge dig tillstånd.", asksUser: true)
         }
     }
 

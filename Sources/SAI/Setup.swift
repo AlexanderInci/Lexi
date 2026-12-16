@@ -1,50 +1,144 @@
 import AppKit
 import ApplicationServices
+import AVFoundation
+import EventKit
 import Foundation
+import Speech
 
-/// Första start: SAI guidar användaren med rösten genom tillstånden den behöver.
+/// Startguiden: Sai tar alla tillstånd i en följd, så att användaren gör det en gång och sedan är klar.
 /// macOS kräver att användaren själv klickar för varje tillstånd. Det kan inget program hoppa över,
-/// men SAI öppnar rätt ställe och väntar tills det är klart.
+/// men Sai öppnar rätt ställe, säger vad som ska göras och går vidare så fort det är klart.
+///
+/// Guiden körs vid första start, med --setup, och efter en uppdatering om macOS har glömt något
+/// (det händer när appen inte är signerad med ett Apple Developer-konto).
 enum Setup {
+    /// Program som Sai styr med AppleScript. macOS frågar en gång per program.
+    static let scriptedApps: [(name: String, bundle: String, why: String)] = [
+        ("Mail", "com.apple.mail", "läsa och skicka mejl"),
+        ("Anteckningar", "com.apple.Notes", "skriva anteckningar"),
+        ("Finder", "com.apple.finder", "ordna filer"),
+    ]
+
+    private static let checkedBuildKey = "SAISetupCheckedBuild"
+
+    /// Ska guiden köras nu?
+    static var isNeeded: Bool {
+        if !SAIFolders.setupDone { return true }
+        // Efter en ny version: kolla en gång om macOS har glömt något.
+        let checked = UserDefaults.standard.integer(forKey: checkedBuildKey)
+        return checked != Release.build && !missing().isEmpty
+    }
+
+    // MARK: - Guiden
+
     static func run(voice: Voice) async {
         try? SAIFolders.create()
-        // Användaren behöver se Systeminställningar under guiden: dölj animationen så länge.
+        defer { UserDefaults.standard.set(Release.build, forKey: checkedBuildKey) }
+        let firstTime = !SAIFolders.setupDone
+        let todo = missing(includeScripts: true)
+        if todo.isEmpty {
+            SAIFolders.markSetupDone()
+            return
+        }
+
+        // Användaren behöver se Systeminställningar och macOS frågor: dölj animationen så länge.
         StageController.setVisible(false)
         defer { StageController.setVisible(true) }
 
-        voice.say("Välkommen till SAI. Innan vi börjar behöver jag några tillstånd från dig. Jag öppnar rätt inställning, och du klickar Tillåt eller slår på reglaget för SAI.")
-
-        // 1. Mikrofon och taligenkänning.
-        voice.say("Först mikrofonen och taligenkänningen, så att jag kan höra dig.")
-        if await Ears.requestAccess() {
-            voice.say("Tack, nu kan jag höra dig.")
+        if firstTime {
+            voice.say("Välkommen till Sai. Innan vi börjar behöver jag några tillstånd. Vi tar alla nu, så behöver du aldrig göra det igen. Det tar ungefär en minut.")
         } else {
-            voice.say("Jag fick inte tillgång till mikrofonen. Du kan slå på det senare i Systeminställningar under Integritet och säkerhet.")
+            voice.say("macOS har glömt några av mina tillstånd. Vi tar dem nu, det går snabbt.")
+        }
+        voice.say("När en fråga dyker upp klickar du Tillåt eller OK. När ett fönster öppnas slår du på reglaget för SAI.")
+
+        // 1. Mikrofon och taligenkänning: utan dem hör Sai ingenting.
+        if todo.contains(.hearing) {
+            if await Ears.requestAccess() {
+                voice.say("Bra, nu hör jag dig.")
+            } else {
+                voice.say("Jag fick inte använda mikrofonen. Utan den hör jag dig inte. Slå på den i Systeminställningar under Integritet och säkerhet, Mikrofon.")
+                open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+            }
         }
 
-        // 2. Tillgänglighet: styra mus och tangentbord, t.ex. skriva text i andra program.
-        if !AXIsProcessTrusted() {
-            voice.say("Nu tillgänglighet, så att jag kan skriva och klicka i dina program. Slå på reglaget för SAI i fönstret som öppnas.")
-            let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
+        // 2. Kalender: bara att lägga till händelser, inte att läsa dem.
+        if todo.contains(.calendar) {
+            let granted = await withCheckedContinuation { continuation in
+                EKEventStore().requestWriteOnlyAccessToEvents { ok, _ in continuation.resume(returning: ok) }
+            }
+            voice.say(granted ? "Kalendern är klar." : "Okej, då lägger jag inte in något i kalendern.")
+        }
+
+        // 3. Tillgänglighet: ett reglage för att läsa, klicka och skriva i alla program.
+        if todo.contains(.accessibility) {
+            voice.say("Nu tillgänglighet. Det är ett enda reglage, och det gäller alla dina program.")
+            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+            open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
             let granted = await waitFor(seconds: 120) { AXIsProcessTrusted() }
-            voice.say(granted ? "Tack, nu kan jag styra dina program." : "Jag väntar inte längre. Du kan slå på tillgänglighet senare.")
+            voice.say(granted ? "Tack, nu kan jag arbeta i alla dina program." : "Jag går vidare. Du kan slå på tillgänglighet senare.")
         }
 
-        // 3. Full diskåtkomst: läsa och ordna alla filer.
-        if !hasFullDiskAccess() {
-            voice.say("Sist full diskåtkomst, så att jag kan hitta och ordna alla dina filer. Slå på reglaget för SAI. Om SAI inte finns i listan, klicka på plus och välj SAI i mappen Program.")
+        // 4. Full diskåtkomst: ett reglage för alla filer och systemmappar.
+        if todo.contains(.files) {
+            voice.say("Nu full diskåtkomst. Det är också ett enda reglage, för alla dina filer och mappar. Om SAI inte finns i listan, dra in SAI från mappen Program som jag öppnar bredvid.")
             open("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
             let granted = await waitFor(seconds: 180) { hasFullDiskAccess() }
-            voice.say(granted ? "Tack, nu kommer jag åt alla dina filer." : "Jag väntar inte längre. Du kan slå på full diskåtkomst senare. Ibland behöver jag startas om innan det gäller.")
+            voice.say(granted ? "Tack, nu kommer jag åt alla dina filer." : "Jag går vidare. Ibland gäller full diskåtkomst först när jag har startats om.")
         }
 
-        // 4. Automation: styra Finder. macOS frågar en gång per program.
-        voice.say("macOS kan nu fråga om jag får styra Finder. Klicka OK.")
-        runAppleScript(#"tell application "Finder" to get name"#)
+        // 5. Program som Sai styr med AppleScript: macOS frågar en gång per program.
+        let apps = scriptedApps.filter { todo.contains(.script($0.bundle)) }
+        if !apps.isEmpty {
+            let names = apps.map(\.name)
+            let list = names.count > 1 ? names.dropLast().joined(separator: ", ") + " och " + names.last! : names[0]
+            voice.say("Sist frågar macOS om jag får använda \(list). Klicka OK på varje fråga.")
+            for app in apps {
+                let status = await askAutomation(bundle: app.bundle)
+                if status == .denied {
+                    voice.say("Jag fick inte använda \(app.name), så jag kan inte \(app.why). Det går att ändra under Integritet och säkerhet, Automatisering.")
+                }
+            }
+        }
 
         SAIFolders.markSetupDone()
-        voice.say("Klart. Mitt minne och schema sparas i mappen SAI under Dokument. Säg till exempel: kom ihåg att jag gillar kaffe, eller påminn mig om mötet klockan tre.")
+        let left = missing(includeScripts: true)
+        if left.isEmpty {
+            voice.say(firstTime
+                ? "Klart, nu har jag allt jag behöver. Säg Sai när du behöver mig, till exempel: Sai, vad är klockan?"
+                : "Klart, nu har jag allt igen.")
+        } else {
+            voice.say("Klart. Det som saknas kan du slå på senare, eller säga Sai, ge dig tillstånd, så tar vi det igen.")
+        }
+    }
+
+    // MARK: - Vad saknas?
+
+    enum Need: Equatable {
+        case hearing, calendar, accessibility, files, script(String)
+    }
+
+    /// Tillstånd som saknas. AppleScript-program kontrolleras bara om de är igång, eller om
+    /// includeScripts är satt (då startas de i bakgrunden för att kunna fråga).
+    static func missing(includeScripts: Bool = false) -> [Need] {
+        var needs: [Need] = []
+        if AVCaptureDevice.authorizationStatus(for: .audio) != .authorized
+            || SFSpeechRecognizer.authorizationStatus() != .authorized {
+            needs.append(.hearing)
+        }
+        let calendar = EKEventStore.authorizationStatus(for: .event)
+        if calendar == .notDetermined { needs.append(.calendar) }  // nej är ett svar: fråga inte igen
+        if !AXIsProcessTrusted() { needs.append(.accessibility) }
+        if !hasFullDiskAccess() { needs.append(.files) }
+        for app in scriptedApps {
+            switch automationStatus(bundle: app.bundle) {
+            case .granted, .denied: break
+            case .notAsked: needs.append(.script(app.bundle))
+            case .notRunning: if includeScripts { needs.append(.script(app.bundle)) }
+            }
+        }
+        return needs
     }
 
     /// Full diskåtkomst går inte att fråga efter direkt, så vi provar att läsa en skyddad fil.
@@ -57,17 +151,67 @@ enum Setup {
     }
 
     static func status() -> String {
-        let access = [
-            ("Tillgänglighet", AXIsProcessTrusted()),
-            ("Full diskåtkomst", hasFullDiskAccess()),
+        func yes(_ ok: Bool) -> String { ok ? "ja" : "nej" }
+        var parts = [
+            "Mikrofon: \(yes(AVCaptureDevice.authorizationStatus(for: .audio) == .authorized))",
+            "Taligenkänning: \(yes(SFSpeechRecognizer.authorizationStatus() == .authorized))",
+            "Kalender: \(yes([.writeOnly, .fullAccess].contains(EKEventStore.authorizationStatus(for: .event))))",
+            "Tillgänglighet: \(yes(AXIsProcessTrusted()))",
+            "Full diskåtkomst: \(yes(hasFullDiskAccess()))",
         ]
-        return access.map { "\($0.0): \($0.1 ? "ja" : "nej")" }.joined(separator: ", ")
+        for app in scriptedApps {
+            let state: String
+            switch automationStatus(bundle: app.bundle) {
+            case .granted: state = "ja"
+            case .denied: state = "nej"
+            case .notAsked: state = "inte tillfrågad"
+            case .notRunning: state = "okänt (inte igång)"
+            }
+            parts.append("\(app.name): \(state)")
+        }
+        return parts.joined(separator: ", ")
     }
 
-    private static func waitFor(seconds: Int, _ check: () -> Bool) async -> Bool {
-        for _ in 0..<seconds {
-            if check() { return true }
+    // MARK: - Automatisering
+
+    enum AutomationStatus { case granted, denied, notAsked, notRunning }
+
+    /// Kollar (och med ask: frågar) om Sai får styra ett program med AppleScript.
+    /// Blockerar medan macOS fråga visas, så anropa inte från huvudtråden med ask.
+    static func automationStatus(bundle: String, ask: Bool = false) -> AutomationStatus {
+        var target = AEAddressDesc()
+        let bytes = Array(bundle.utf8)
+        guard AECreateDesc(DescType(typeApplicationBundleID), bytes, bytes.count, &target) == noErr else { return .notAsked }
+        defer { AEDisposeDesc(&target) }
+        switch AEDeterminePermissionToAutomateTarget(&target, AEEventClass(typeWildCard), AEEventID(typeWildCard), ask) {
+        case noErr: return .granted
+        case OSStatus(errAEEventNotPermitted): return .denied
+        case OSStatus(procNotFound): return .notRunning
+        default: return .notAsked
+        }
+    }
+
+    /// Startar programmet i bakgrunden om det behövs och låter macOS fråga användaren.
+    private static func askAutomation(bundle: String) async -> AutomationStatus {
+        if automationStatus(bundle: bundle) == .notRunning {
+            let open = Process()
+            open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            open.arguments = ["-g", "-b", bundle]
+            try? open.run()
+            open.waitUntilExit()
+            _ = await waitFor(seconds: 15) { automationStatus(bundle: bundle) != .notRunning }
             try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        // Frågan blockerar tills användaren svarar: kör den utanför huvudtråden.
+        return await Task.detached { automationStatus(bundle: bundle, ask: true) }.value
+    }
+
+    // MARK: - Hjälp
+
+    private static func waitFor(seconds: Int, _ check: () -> Bool) async -> Bool {
+        for _ in 0..<(seconds * 2) {
+            if check() { return true }
+            try? await Task.sleep(nanoseconds: 500_000_000)
         }
         return check()
     }
@@ -76,13 +220,19 @@ enum Setup {
         if let url = URL(string: url) { NSWorkspace.shared.open(url) }
     }
 
-    private static func runAppleScript(_ source: String) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", source]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try? process.run()
-        process.waitUntilExit()
+    /// Röstkommandot "Sai, ge dig tillstånd": kör guiden igen.
+    static var tool: Tool {
+        Tool(name: "grant_permissions",
+             description: "Går igenom Sai:s tillstånd i macOS (mikrofon, kalender, tillgänglighet, filer, Mail och andra program) och ber användaren slå på det som saknas. Använd när användaren vill ge tillstånd, eller när ett verktyg saknar behörighet.",
+             arguments: "{}",
+             risky: false, speaksResult: true) { _ in
+            let todo = missing(includeScripts: true)
+            if todo.isEmpty { return "Jag har redan alla tillstånd jag behöver." }
+            Setup.requested = true
+            return "Okej, vi går igenom tillstånden nu."
+        }
     }
+
+    /// Satt av verktyget ovan; huvudslingan kör guiden när svaret är uppläst.
+    nonisolated(unsafe) static var requested = false
 }

@@ -18,7 +18,7 @@ mkdir -p .build
 if [[ ! -d $APP ]] || [[ $PRODUCTS/SAI -nt $APP/Contents/MacOS/SAI ]] || [[ Support/App-Info.plist -nt $APP/Contents/Info.plist ]] || [[ Support/AppIcon.icns -nt $APP/Contents/Resources/AppIcon.icns ]]; then
     echo "Installerar SAI.app i Program…"
     ./scripts/package.sh $APP || exit 1
-    echo "Obs: SAI byggdes om, så macOS kan be om tillstånden igen."
+    security find-identity 2>/dev/null | grep -q "SAI Signering" || echo "Obs: SAI byggdes om, så macOS kan be om tillstånden igen."
 fi
 
 # Stoppa en SAI som redan körs, så att två inte lyssnar samtidigt.

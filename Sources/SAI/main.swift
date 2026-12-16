@@ -109,7 +109,7 @@ if let index = arguments.firstIndex(of: "--test"), index + 1 < arguments.count {
 func voiceLoop() async {
     let brain = await chooseBrain()
     print("Hjärna: \(brain.name)")
-    if !SAIFolders.setupDone || arguments.contains("--setup") {
+    if Setup.isNeeded || arguments.contains("--setup") {
         await Setup.run(voice: voice)
     }
     guard await Ears.requestAccess() else {
@@ -241,6 +241,11 @@ func voiceLoop() async {
             break
         }
         Interrupt.reset()
+        // "Sai, ge dig tillstånd": guiden körs när svaret är uppläst.
+        if Setup.requested {
+            Setup.requested = false
+            await Setup.run(voice: voice)
+        }
         // Program som Sai använde kan ha tagit tangentbordet: ta tillbaka det.
         StageController.refocusSoon()
         awake = true

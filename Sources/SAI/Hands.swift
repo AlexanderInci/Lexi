@@ -210,7 +210,7 @@ struct Hands {
                 formatter.dateFormat = "EEEE d MMMM, 'klockan' HH:mm"
                 return "Det är \(formatter.string(from: Date()))."
             },
-        ] + MailTools.tools + AppControl.tools + [LoginItem.tool] + Updater.tools
+        ] + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool] + Updater.tools
     }
 
     func tool(named name: String) -> Tool? { tools.first { $0.name == name } }
@@ -255,7 +255,7 @@ struct Hands {
             let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             print("  [osascript] \(message.trimmingCharacters(in: .whitespacesAndNewlines))")
             if message.contains("-1743") || message.contains("Not authorized") {
-                throw ToolError("Jag har inte tillåtelse att styra det programmet. Slå på det i Systeminställningar under Integritet och säkerhet, Automatisering.")
+                throw ToolError("Jag har inte tillåtelse att styra det programmet. Säg Sai, ge dig tillstånd, så går vi igenom det.", asksUser: true)
             }
             throw ToolError("Det gick inte att göra det i programmet.")
         }

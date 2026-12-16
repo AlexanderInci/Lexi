@@ -29,14 +29,23 @@ SAI körs som en egen app (`SAI.app` i Program). Du styr den med rösten, och lo
 
 ### Första start: tillstånd
 
-Första gången guidar SAI dig med rösten genom tillstånden och öppnar rätt inställning för varje:
+Första gången tar Sai alla tillstånd i en följd (`Setup.swift`), med animationen dold så att inget hamnar bakom den:
 
 1. **Mikrofon och taligenkänning**, för att höra dig.
-2. **Tillgänglighet**, för att skriva och klicka i dina program.
-3. **Full diskåtkomst**, för att hitta och ordna alla filer. Finns SAI inte i listan, klicka på plus och välj `SAI.app` i mappen SAI.
-4. **Automation**, för att styra Finder och Anteckningar.
+2. **Kalender**, bara för att lägga till händelser.
+3. **Tillgänglighet**, ett reglage för att läsa, klicka och skriva i alla program.
+4. **Full diskåtkomst**, ett reglage för alla filer och mappar. Saknas SAI i listan, dra in den från Program.
+5. **Mail, Anteckningar och Finder**: macOS frågar en gång per program, klicka OK.
 
-macOS kräver att du själv klickar för varje tillstånd. Det kan inget program hoppa över. Kör guiden igen med `./start.sh --setup`, och se vad SAI har tillgång till med `SAI.app/Contents/MacOS/SAI --status`.
+Steg som redan är klara hoppas över. Guiden körs igen efter en uppdatering bara om något saknas, och när du säger
+"Sai, ge dig tillstånd". Se vad Sai har tillgång till med `SAI.app/Contents/MacOS/SAI --status`.
+
+### Signering
+
+`scripts/package.sh` signerar med certifikatet **SAI Signering** om det finns i nyckelringen. Då är appens identitet
+densamma i alla versioner och macOS behåller tillstånden genom uppdateringar. Utan certifikatet blir det ad hoc-signering
+och tillstånden försvinner vid varje bygge. Certifikatet ligger aldrig i repot. Varningen vid första öppning försvinner
+först med ett Apple Developer-konto.
 
 ### Minne och schema
 
