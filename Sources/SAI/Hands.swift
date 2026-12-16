@@ -212,7 +212,7 @@ struct Hands {
                 formatter.dateFormat = "EEEE d MMMM, 'klockan' HH:mm"
                 return "Det är \(formatter.string(from: Date()))."
             },
-        ] + [Knowledge.tool] + CalendarAccess.tools + MacApps.tools + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool, AppWatcher.tool] + Updater.tools
+        ] + [Knowledge.tool] + CalendarAccess.tools + MacApps.tools + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool, AppWatcher.tool, Uninstall.tool] + Updater.tools
     }
 
     func tool(named name: String) -> Tool? { tools.first { $0.name == name } }
@@ -248,6 +248,7 @@ struct Hands {
         (["version", "uppdater", "inloggning", "när datorn startar", "tillstånd", "behörighet", "åtkomst", "tillgång"],
          ["start_at_login", "grant_permissions", "check_for_updates", "install_update", "app_version"]),
         (["nya program", "nytt program", "sluta fråga", "fråga om"], ["new_app_questions"]),
+        (["avinstallera", "ta bort dig", "radera dig", "ta bort sai", "radera sai"], ["uninstall_sai"]),
     ]
     /// Alltid med: billiga och ofta användbara.
     private static let base = ["current_time", "open_app", "search_knowledge", "remember"]

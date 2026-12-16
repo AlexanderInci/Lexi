@@ -155,6 +155,13 @@ en stund". Den laddas ner i bakgrunden första gången (cirka 8 GB). Fastnar den
 - Programmens namn ges till taligenkänningen, och felhörda namn tolkas: "WScode" blir Visual Studio Code
   (`AppNames.swift`). Vid osäkerhet frågar SAI "Menar du …?".
 
+## Avinstallera
+
+Använd **Avinstallera SAI…** i menyraden, eller säg "SAI, avinstallera dig". SAI tar då bort alla tillstånd i
+macOS (`tccutil reset All se.sai.assistant`), slutar starta vid inloggning och flyttar appen till papperskorgen.
+Om du vill raderas även minne, schema, loggar och nedladdade hjärnor (till papperskorgen). Drar du bara appen till
+papperskorgen ligger tillstånden kvar i macOS lista (de gör inget utan appen).
+
 ## Styra alla program
 
 Med tillståndet **Tillgänglighet** kan Sai arbeta i vilket program som helst, i bakgrunden bakom animationen

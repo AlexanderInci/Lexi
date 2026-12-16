@@ -264,6 +264,25 @@ func voiceLoop() async {
             Setup.requested = false
             await Setup.run(voice: voice)
         }
+        if Uninstall.requested {
+            Uninstall.requested = false
+            // Två tydliga frågor: först om avinstallationen, sedan om data.
+            voice.say("Vill du att jag avinstallerar mig? Då tar jag bort alla tillstånd jag har fått i macOS, slutar starta vid inloggning och flyttar appen till papperskorgen. Säg ja eller nej.")
+            Stage.shared.set(.listening)
+            let first = (try? await ears.listen(pause: 1.0, idleLimit: 10)) ?? ""
+            if !first.isEmpty { print("Du: \(first)") }
+            if isYes(first) {
+                voice.say("Ska jag också radera ditt minne, ditt schema, loggarna och de nedladdade hjärnorna? Säger du nej ligger de kvar om du installerar mig igen.")
+                Stage.shared.set(.listening)
+                let second = (try? await ears.listen(pause: 1.0, idleLimit: 10)) ?? ""
+                if !second.isEmpty { print("Du: \(second)") }
+                let message = Uninstall.perform(deleteData: isYes(second))
+                voice.say(message)
+                if !SAIFolders.dryRun { exit(0) }
+            } else {
+                voice.say("Okej, jag stannar.")
+            }
+        }
         // Program som SAI använde kan ha tagit tangentbordet: ta tillbaka det.
         StageController.refocusSoon()
         awake = true

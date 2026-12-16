@@ -52,5 +52,8 @@ if [[ ${1:-} == --publish ]]; then
 
 **Installera:** ladda ner $ZIP, packa upp och dra SAI till Program. SAI är ännu inte signerad av Apple,
 så macOS säger först att SAI inte kunde öppnas. Klicka **Klar**, öppna **Systeminställningar > Integritet och
-säkerhet**, scrolla längst ner och klicka **Öppna ändå** vid SAI."
+säkerhet**, scrolla längst ner och klicka **Öppna ändå** vid SAI.
+
+**Avinstallera:** använd **Avinstallera SAI…** i menyraden (eller säg \"SAI, avinstallera dig\"), så tas alla
+tillstånd bort. Att bara dra appen till papperskorgen lämnar tillstånden kvar i macOS."
 fi

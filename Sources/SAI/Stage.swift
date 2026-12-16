@@ -159,6 +159,7 @@ final class StageController: NSObject, NSMenuDelegate {
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
+    @objc private func uninstall() { Uninstall.fromMenu() }
 
     private func build() {
         let frame = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -190,6 +191,7 @@ final class StageController: NSObject, NSMenuDelegate {
         loginMenuItem = login
         menu.addItem(withTitle: "Visa loggen", action: #selector(openLog), keyEquivalent: "").target = self
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Avinstallera SAI…", action: #selector(uninstall), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Avsluta SAI", action: #selector(quit), keyEquivalent: "q").target = self
         item.menu = menu
         statusItem = item
