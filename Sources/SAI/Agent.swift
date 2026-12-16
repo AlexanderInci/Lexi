@@ -10,6 +10,7 @@ final class Agent {
 
     private var history: [String] = []
     private var taskStart = 0  // var i samtalet den pågående uppgiften började
+    private var conversationStart = 0  // var det nuvarande samtalet började
     static let askPrefix = "FRÅGA:"
 
     /// Korta meningar som betyder "släpp det", t.ex. "ok hoppa över" eller "nej, avbryt".
@@ -66,7 +67,7 @@ final class Agent {
     /// Verktyg som bara läser: att köra dem igen i samma uppgift ger inget nytt.
     static let readTools: Set<String> = ["search_knowledge", "list_emails", "search_email", "list_calendar",
                                          "current_time", "app_version", "list_folder", "find_file",
-                                         "read_webpage", "list_safari_tabs", "find_contact", "web_search", "curriculum"]
+                                         "read_webpage", "list_safari_tabs", "find_contact", "web_search", "curriculum", "topics"]
 
     static let rememberPhrases = ["kom ihåg att", "kom ihåg", "glöm inte att", "glöm inte", "spara att",
                                   "lägg på minnet att", "notera att", "minns att",
@@ -265,6 +266,12 @@ final class Agent {
         history.append("Användare: \(heard)")
         trimHistory()
 
+        // "Jag vill bifoga en fil": öppna rutan direkt.
+        if Topics.asksToAttach(heard) {
+            await attachFiles()
+            return
+        }
+
         // "Kom ihåg att…" / "Glöm inte att…": spara direkt i koden. Små modeller säger annars
         // "jag minns" utan att spara, eller tar "glöm inte" för "glöm".
         // "Glöm allt om kaffe": kör forget direkt (det frågar ändå om lov först).
@@ -347,6 +354,10 @@ final class Agent {
                 return
 
             case .tool(let name, let args):
+                if name == "attach_files" {
+                    await attachFiles()
+                    return
+                }
                 // Läsverktyg som redan har gett svar körs inte igen: svaret finns redan i samtalet.
                 if succeededReads.contains(name) {
                     if let text = Step.sayText(in: raw) {
@@ -494,7 +505,7 @@ final class Agent {
             }
         }
         if SAIFolders.dryRun && !["current_time", "remember", "app_version", "check_for_updates", "look_at_app", "search_knowledge",
-                                    "show_math", "math_exercise", "set_grade", "curriculum"].contains(name) {  // remember skyddar sig själv i torrkörning
+                                    "show_math", "math_exercise", "set_grade", "curriculum", "topics"].contains(name) {  // remember skyddar sig själv i torrkörning
             // Testläge: kör inget på riktigt.
             print("  [torrkörning] \(name) \(args.sorted { $0.key < $1.key })")
             return (L("Klart (torrkörning).", "Done (dry run)."), true)
@@ -513,7 +524,30 @@ final class Agent {
     }
 
     /// Efter ett avbrott: släpp den halvfärdiga uppgiften.
-    func forgetTask() { history.removeAll() }
+    func forgetTask() { history.removeAll(); conversationStart = 0 }
+
+    /// Rutan där användaren bifogar filer. Lexi läser dem, väljer ämne och flyttar dem dit.
+    private func attachFiles() async {
+        await say(L("Välj filerna och tryck Klar.", "Choose the files and press Done."))
+        let urls = await MainActor.run { Topics.pickFiles() }
+        guard !urls.isEmpty else {
+            history.append("Lexi: Okej, inga filer.")
+            await say(L("Okej, inga filer.", "Okay, no files."))
+            return
+        }
+        if urls.count > 1 { await say(L("Jag läser och sorterar \(urls.count) filer.", "I'm reading and sorting \(urls.count) files.")) }
+        let result = await Topics.file(urls, brain: brain)
+        history.append("Lexi: \(result)")
+        await say(result)
+    }
+
+    /// Samtalet sedan förra gången: används för sammanfattningen när samtalet är slut.
+    func endConversation() -> [String] {
+        let start = min(conversationStart, history.count)
+        let lines = Array(history[start...])
+        conversationStart = history.count
+        return lines
+    }
 
     /// Efter ett tillägg: släpp bara den pågående uppgiften. Det som sades före den finns kvar.
     func forgetCurrentTask() {
@@ -525,6 +559,7 @@ final class Agent {
             let removed = history.count - 30
             history.removeFirst(removed)
             taskStart = max(0, taskStart - removed)
+            conversationStart = max(0, conversationStart - removed)
         }
     }
 }

@@ -105,6 +105,8 @@ if let index = arguments.firstIndex(of: "--test"), index + 1 < arguments.count {
         let (called, rest) = WakeWord.split(sentence)
         await agent.handle(called && !rest.isEmpty ? rest : sentence)
     }
+    // Som när ett samtal tar slut: sammanfatta det i rätt ämnesmapp.
+    await Topics.saveConversation(agent.endConversation(), brain: brain)
     exit(0)
   }
   dispatchMain()
@@ -165,6 +167,12 @@ func voiceLoop() async {
     // Skolverkets kursplaner sparas på datorn, så att Lexi kan svara om skolan även utan internet.
     if !SAIFolders.dryRun { Curriculum.prefetchInBackground() }
     var awake = false
+    // När ett samtal är slut: en kort sammanfattning i rätt ämnesmapp, i bakgrunden.
+    func saveConversation() {
+        let lines = agent.endConversation()
+        let thinker = agent.brain
+        Task.detached(priority: .utility) { await Topics.saveConversation(lines, brain: thinker) }
+    }
     var announceListening = true
     while true {
         // Påminnelser kontrolleras mellan varje lyssning, minst var tjugonde sekund.
@@ -204,6 +212,7 @@ func voiceLoop() async {
             if awake {
                 // Ingen fortsatte: viloläge, och tavlan städas undan.
                 awake = false; announceListening = true
+                saveConversation()
                 Board.shared.hide(); MathPractice.clear()
             }
             continue
@@ -234,6 +243,7 @@ func voiceLoop() async {
         }
         if WakeWord.isThanks(command) {
             awake = false  // "tack" avslutar samtalet, inget svar behövs
+            saveConversation()
             announceListening = true
             continue
         }

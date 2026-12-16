@@ -177,6 +177,21 @@ Utvecklarläge: `SAI_LANGUAGE=en` och `SAI_VOICE=male` provar ett val utan att �
   `(hörde en annan röst, …)`. Det stannar på datorn. Se vad taligenkänningen hör i en ljudfil med
   `Lexi --transcribe fil.aiff`, och jämför röster i ljudfiler med `Lexi --speaker-test a.aiff b.aiff`.
 
+## Ämnesmappar och bifogade filer
+
+Lexi sorterar det ni gör i ämnesmappar i **Dokument/Lexi/Ämnen**, till exempel Ekonomi, Skola och Bil.
+
+- Säg *"Lexi, jag vill bifoga en fil"*: en ruta öppnas där du väljer en eller flera filer och trycker **Klar**.
+  Lexi läser filerna, väljer ämne och **flyttar** dem till rätt mapp.
+- När ett samtal är slut skriver Lexi en kort sammanfattning i ämnets mapp **Samtal**. Korta frågor som
+  klockan eller ett tack sparas inte.
+- Varje ämne har en innehållsförteckning, **Innehåll.md**, med en rad per fil och samtal. När du frågar om något
+  läser Lexi förteckningarna först, så hittar hon rätt utan att öppna varje fil.
+
+Allt är vanliga filer som du själv kan titta på, ändra och flytta i Finder. Inget skickas iväg. När Lexi avinstalleras
+ligger ämnesmapparna kvar, eftersom dina egna filer finns där. Utvecklarläge: `SAI_ATTACH="a.pdf:b.txt"` hoppar
+över rutan och `SAI_TOPICS_DIR` använder en annan mapp.
+
 ## Lexi som lärare
 
 Lexi hjälper elever i årskurs 1–9. Säg till exempel *"Vad är 47 plus 35, Lexi?"*: uträkningen visas på en tavla,

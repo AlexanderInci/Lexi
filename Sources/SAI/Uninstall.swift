@@ -13,10 +13,12 @@ enum Uninstall {
     static var dataItems: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
         var items = [
-            SAIFolders.root,                                                     // minne och schema
             home.appendingPathComponent("Library/Logs/Lexi"),                     // loggar
             home.appendingPathComponent("Library/Application Support/Lexi"),      // hämtade röster
         ]
+        // Minne, schema med mera i Dokument/Lexi, men inte ämnesmapparna: där ligger användarens egna filer.
+        let saved = (try? FileManager.default.contentsOfDirectory(at: SAIFolders.root, includingPropertiesForKeys: nil)) ?? []
+        items += saved.filter { $0.lastPathComponent != Topics.root.lastPathComponent }
         // De nedladdade hjärnorna (MLX-modeller).
         for model in [DeepThinking.modelID, MLXBrain.defaultModel] + DeepThinking.earlierModelIDs {
             items.append(home.appendingPathComponent(".cache/huggingface/hub/models--" + model.replacingOccurrences(of: "/", with: "--")))

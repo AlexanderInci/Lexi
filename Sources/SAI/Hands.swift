@@ -28,6 +28,7 @@ extension Hands {
         tools += Prefs.tools
         tools += MathPractice.tools
         tools.append(Curriculum.tool)
+        tools += [Topics.tool, Topics.attachTool]
         tools += Updater.tools
         return tools
     }
