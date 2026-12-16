@@ -70,7 +70,8 @@ final class Ears {
         let collected = AudioCollector()
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             request.append(buffer)
-            if showOnStage, let samples = buffer.floatChannelData?[0] {
+            // Ljudet sparas alltid, så att röstigenkänningen kan kolla vem som pratade (även medan Lexi tänker).
+            if let samples = buffer.floatChannelData?[0] {
                 collected.append(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
             }
             // Ljudnivån till animationen.
@@ -103,11 +104,9 @@ final class Ears {
             task.cancel()
             engine.stop()
             input.removeTap(onBus: 0)
-            if showOnStage {
-                Stage.shared.setLevel(0)
-                let samples = collected.samples
-                lock.lock(); audio = (samples, format.sampleRate); lock.unlock()
-            }
+            if showOnStage { Stage.shared.setLevel(0) }
+            let samples = collected.samples
+            lock.withLock { audio = (samples, format.sampleRate) }
         }
         let start = Date()
         while true {

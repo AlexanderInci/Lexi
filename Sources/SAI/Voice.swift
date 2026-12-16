@@ -22,9 +22,26 @@ struct Voice {
 
     func say(_ text: String) {
         print("Lexi: \(text)")
+        Voice.setSpeaking(true)
         Stage.shared.speaking(text)
         speaker.speak(Voice.pronounced(text))
         Stage.shared.setLevel(0)
+        Voice.setSpeaking(false)
+    }
+
+    // När Lexi pratade senast, så att lyssnaren medan Lexi tänker inte tar Lexis egen röst för användarens.
+    private static let speakLock = NSLock()
+    nonisolated(unsafe) private static var speakingNow = false
+    nonisolated(unsafe) private static var lastSpoke = Date.distantPast
+
+    private static func setSpeaking(_ on: Bool) {
+        speakLock.lock(); speakingNow = on; lastSpoke = Date(); speakLock.unlock()
+    }
+
+    /// Pratade Lexi någon gång efter `date` (eller pratar just nu)?
+    static func spoke(since date: Date) -> Bool {
+        speakLock.lock(); defer { speakLock.unlock() }
+        return speakingNow || lastSpoke > date
     }
 }
 

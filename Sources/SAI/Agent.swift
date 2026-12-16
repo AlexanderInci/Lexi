@@ -9,6 +9,7 @@ final class Agent {
     let confirm: (String) async -> Bool
 
     private var history: [String] = []
+    private var taskStart = 0  // var i samtalet den pågående uppgiften började
     static let askPrefix = "FRÅGA:"
 
     /// Korta meningar som betyder "släpp det", t.ex. "ok hoppa över" eller "nej, avbryt".
@@ -206,6 +207,7 @@ final class Agent {
     }
 
     func handle(_ utterance: String) async {
+        taskStart = history.count
         let heard = MailTools.writtenAddresses(utterance)
         Curriculum.lastQuestion = heard
         // Pågående övning: är det här elevens svar? Rätta med räknemotorn.
@@ -299,11 +301,11 @@ final class Agent {
         let hard = DeepThinking.isHard(heard)
         var thinkers: [(brain: Brain, deep: Bool)] = [(brain, false)]
         if hard, let deep = DeepThinking.brain {
-            await say(L("Bra fråga, jag tänker en stund.", "Good question, let me think for a moment."))
+            await say(L("Bra fråga, jag tänker en stund.", "Good question, let me think for a moment."), thinking: true)
             thinkers = [(deep, true)]
         } else {
             if hard, DeepThinking.current != .ready, DeepThinking.announceDownloadOnce() {
-                await say(L("Det här är en svår fråga. Jag hämtar en större hjärna för sådana frågor, det tar en stund första gången. Så länge svarar jag så gott jag kan.", "That's a hard question. I'm fetching a bigger brain for questions like that, which takes a while the first time. Meanwhile I'll answer as well as I can."))
+                await say(L("Det här är en svår fråga. Jag hämtar en större hjärna för sådana frågor, det tar en stund första gången. Så länge svarar jag så gott jag kan.", "That's a hard question. I'm fetching a bigger brain for questions like that, which takes a while the first time. Meanwhile I'll answer as well as I can."), thinking: true)
             }
             if hard { DeepThinking.prepareInBackground() }
             if let deep = DeepThinking.brain { thinkers.append((deep, true)) }
@@ -313,7 +315,7 @@ final class Agent {
         for (attempt, thinker) in thinkers.enumerated() {
         if attempt > 0 {
             if Interrupt.requested || Task.isCancelled { return }
-            await say(L("Jag behöver tänka lite till.", "I need to think a little more."))
+            await say(L("Jag behöver tänka lite till.", "I need to think a little more."), thinking: true)
             history.append("(Den förra hjärnan kom inte fram. Lös uppgiften och svara användaren.)")
         }
         deepMode = thinker.deep
@@ -436,7 +438,10 @@ final class Agent {
     }
 
     /// Säger texten. På engelska översätts svensk text (t.ex. verktygens svar) först.
-    private func say(_ text: String) async {
+    /// thinking: en kort replik medan Lexi fortfarande tänker ("jag tänker en stund"). Allt annat är
+    /// ett svar, och då går det inte längre att lägga till något och börja om.
+    private func say(_ text: String, thinking: Bool = false) async {
+        if !thinking { Interrupt.markStarted() }
         speak(await localized(text))
     }
 
@@ -478,6 +483,7 @@ final class Agent {
         } catch {
             return ("Misslyckades: \(error.localizedDescription)", false)
         }
+        if !Agent.readTools.contains(name) { Interrupt.markStarted() }
         if tool.risky || tool.needsConfirmation?(args) == true {
             let target = (args["name"] ?? args["phrase"]).map { " \($0)" } ?? ""
             let question = tool.confirmation?(args)
@@ -509,8 +515,17 @@ final class Agent {
     /// Efter ett avbrott: släpp den halvfärdiga uppgiften.
     func forgetTask() { history.removeAll() }
 
+    /// Efter ett tillägg: släpp bara den pågående uppgiften. Det som sades före den finns kvar.
+    func forgetCurrentTask() {
+        if taskStart < history.count { history.removeSubrange(taskStart...) }
+    }
+
     private func trimHistory() {
-        if history.count > 30 { history.removeFirst(history.count - 30) }
+        if history.count > 30 {
+            let removed = history.count - 30
+            history.removeFirst(removed)
+            taskStart = max(0, taskStart - removed)
+        }
     }
 }
 

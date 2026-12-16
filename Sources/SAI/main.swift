@@ -193,7 +193,8 @@ func voiceLoop() async {
         Stage.shared.set(awake ? .listening : .waiting)
         let heard: String
         do {
-            heard = try await ears.listen(idleLimit: awake ? 30 : 20)
+            // 3 sekunders paus: man ska hinna tänka mitt i det man säger utan att Lexi börjar svara.
+            heard = try await ears.listen(pause: 3.0, idleLimit: awake ? 30 : 20)
         } catch {
             print("Kunde inte lyssna: \(error.localizedDescription)")
             try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -243,41 +244,86 @@ func voiceLoop() async {
             voice.say(L("Hej då!", "Goodbye!"))
             exit(0)
         }
-        Stage.shared.set(.thinking)
-        Interrupt.reset()
-        let work = Task { await agent.handle(command) }
-        // Medan Lexi tänker och arbetar: lyssna efter "Lexi, avbryt" och håll koll på tiden.
-        let watcher = Task {
-            let started = Date()
-            while !Task.isCancelled {
-                if Date().timeIntervalSince(started) > Interrupt.taskLimit {
-                    Interrupt.request(.timeout)
-                    work.cancel()
-                    return
-                }
-                let said = (try? await ears.listen(pause: 0.8, idleLimit: 3, maxDuration: 8,
-                                                   showOnStage: false, yielding: true)) ?? ""
-                if Task.isCancelled { return }
-                let (called, rest) = WakeWord.split(said)
-                if called, Agent.isCancel(rest) || rest.lowercased().contains("avsluta") || rest.lowercased().contains("quit") {
+        var task = command
+        while true {
+            Stage.shared.set(.thinking)
+            Interrupt.reset()
+            let current = task
+            let work = Task { await agent.handle(current) }
+            // Medan Lexi tänker och arbetar: lyssna efter "Lexi, avbryt" och efter tillägg, och håll koll på tiden.
+            // Svaret är ett tillägg som kom för sent för att börja om med: det blir nästa fråga.
+            let watcher = Task { () -> String? in
+                let started = Date()
+                var late: [String] = []
+                while !Task.isCancelled {
+                    if Date().timeIntervalSince(started) > Interrupt.taskLimit {
+                        Interrupt.request(.timeout)
+                        work.cancel()
+                        break
+                    }
+                    let listenStart = Date()
+                    let said = (try? await ears.listen(pause: 0.8, idleLimit: 3, maxDuration: 8,
+                                                       showOnStage: false, yielding: true)) ?? ""
+                    if said.isEmpty { continue }
+                    let (called, rest) = WakeWord.split(said)
+                    let lower = rest.lowercased()
+                    if called, Agent.isCancel(rest) || lower.contains("avsluta") || lower.contains("quit") {
+                        if Task.isCancelled { break }
+                        print("Du: \(said)")
+                        Interrupt.request(.user)
+                        work.cancel()
+                        break
+                    }
+                    // Det som hördes medan Lexi själv pratade kan vara Lexis egen röst: inget tillägg.
+                    if Voice.spoke(since: listenStart) { continue }
+                    // Ett tillägg: "Lexi, …", eller med användarens egen röst "Vet du vad …", "Jag vill lägga till att …".
+                    let audio = ears.lastAudio
+                    let ownVoice = SpeakerID.isUser(audio.samples, rate: audio.rate)?.match ?? true
+                    guard (called && !rest.isEmpty) || (Interrupt.looksLikeAddition(said) && ownVoice) else { continue }
                     print("Du: \(said)")
-                    Interrupt.request(.user)
-                    work.cancel()
-                    return
+                    var text = called ? rest : said
+                    if !Interrupt.hasStarted && !Task.isCancelled {
+                        // Lexi tänker fortfarande: sluta tänka och börja om med allt användaren har sagt.
+                        Interrupt.request(.addition)
+                        work.cancel()
+                        Stage.shared.set(.listening)
+                        let more = (try? await ears.listen(pause: 3.0, idleLimit: 1.5, maxDuration: 20,
+                                                           showOnStage: false, yielding: true)) ?? ""
+                        if !more.isEmpty { print("Du: \(more)"); text += " " + more }
+                        Interrupt.setAddition(text)
+                        break
+                    }
+                    late.append(text)
                 }
+                return late.isEmpty ? nil : late.joined(separator: " ")
             }
-        }
-        await work.value
-        watcher.cancel()
-        await watcher.value
-        switch Interrupt.current {
-        case .user:
-            agent.forgetTask()
-            voice.say(L("Okej, jag avbryter.", "Okay, I'll stop."))
-        case .timeout:
-            agent.forgetTask()
-            voice.say(L("Det tog för lång tid, så jag avbröt. Försök gärna igen, kanske på ett enklare sätt.", "That took too long, so I stopped. Feel free to try again, maybe in a simpler way."))
-        case nil:
+            await work.value
+            // Ett tillägg kan fortfarande höras klart, så lyssnaren får avsluta själv då.
+            if Interrupt.current != .addition { watcher.cancel() }
+            let late = await watcher.value
+            switch Interrupt.current {
+            case .user:
+                agent.forgetTask()
+                voice.say(L("Okej, jag avbryter.", "Okay, I'll stop."))
+            case .timeout:
+                agent.forgetTask()
+                voice.say(L("Det tog för lång tid, så jag avbröt. Försök gärna igen, kanske på ett enklare sätt.", "That took too long, so I stopped. Feel free to try again, maybe in a simpler way."))
+            case .addition:
+                // Börja om med den första meningen och tillägget tillsammans.
+                agent.forgetCurrentTask()
+                task = task + " " + Interrupt.addition
+                print("  (tillägg, tänker om: \(task))")
+                continue
+            case nil:
+                break
+            }
+            // Tillägget kom när Lexi redan hade börjat svara eller göra något: ta det som nästa fråga,
+            // med samtalet kvar, så att inget görs två gånger.
+            if let late, Interrupt.current == nil {
+                print("  (tillägg efter svaret: \(late))")
+                task = late
+                continue
+            }
             break
         }
         Interrupt.reset()
