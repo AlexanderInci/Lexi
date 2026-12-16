@@ -4,6 +4,8 @@ import AVFoundation
 import EventKit
 import Foundation
 import Speech
+import Contacts
+import Photos
 
 /// Startguiden: SAI tar alla tillstånd i en följd, så att användaren gör det en gång och sedan är klar.
 /// macOS kräver att användaren själv klickar för varje tillstånd. Det kan inget program hoppa över,
@@ -17,6 +19,10 @@ enum Setup {
         ("Mail", "com.apple.mail", "läsa och skicka mejl"),
         ("Anteckningar", "com.apple.Notes", "skriva anteckningar"),
         ("Finder", "com.apple.finder", "ordna filer"),
+        ("Safari", "com.apple.Safari", "öppna och läsa webbsidor"),
+        ("Musik", "com.apple.Music", "spela musik"),
+        ("Påminnelser", "com.apple.reminders", "läsa och ändra påminnelser"),
+        ("System Events", "com.apple.systemevents", "styra menyer och fönster i alla program"),
     ]
 
     private static let checkedBuildKey = "SAISetupCheckedBuild"
@@ -46,7 +52,7 @@ enum Setup {
         defer { StageController.setVisible(true) }
 
         if firstTime {
-            voice.say("Välkommen till SAI. Innan vi börjar behöver jag några tillstånd. Vi tar alla nu, så behöver du aldrig göra det igen. Det tar ungefär en minut.")
+            voice.say("Välkommen till SAI. För att kunna arbeta i alla dina program behöver jag full åtkomst till dem. Vi tar alla tillstånd nu i en följd, så behöver du aldrig göra det igen. Det tar ett par minuter.")
         } else {
             voice.say("macOS har glömt några av mina tillstånd. Vi tar dem nu, det går snabbt.")
         }
@@ -57,8 +63,20 @@ enum Setup {
             if await Ears.requestAccess() {
                 voice.say("Bra, nu hör jag dig.")
             } else {
-                voice.say("Jag fick inte använda mikrofonen. Utan den hör jag dig inte. Slå på den i Systeminställningar under Integritet och säkerhet, Mikrofon.")
-                open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+                // Säg exakt vad som saknas och öppna rätt ställe.
+                let micOK = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+                let speechOK = SFSpeechRecognizer.authorizationStatus() == .authorized
+                print("  (mikrofon: \(micOK ? "ja" : "nej"), taligenkänning: \(speechOK ? "ja" : "nej"))")
+                if !micOK {
+                    voice.say("Jag får inte använda mikrofonen. Slå på SAI under Mikrofon i fönstret jag öppnar.")
+                    open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+                    _ = await waitFor(seconds: 90) { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
+                }
+                if !speechOK {
+                    voice.say("Jag får inte använda taligenkänningen. Slå på SAI under Taligenkänning i fönstret jag öppnar.")
+                    open("x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition")
+                    _ = await waitFor(seconds: 90) { SFSpeechRecognizer.authorizationStatus() == .authorized }
+                }
             }
         }
 
@@ -71,12 +89,32 @@ enum Setup {
             voice.say(granted ? "Tack, nu kommer jag åt mitt minne." : "Jag går vidare. Utan mappen Dokument kan jag inte minnas något, men full diskåtkomst löser det också.")
         }
 
-        // 3. Kalender: bara att lägga till händelser, inte att läsa dem.
-        if todo.contains(.calendar) {
+        // Kontakter: för att hitta mejladresser och nummer.
+        if todo.contains(.contacts) {
+            voice.say("Nu kontakterna, så att jag hittar mejladresser och telefonnummer.")
+            let granted = await Task.detached { MacApps.Contacts.requestAccess() }.value
+            voice.say(granted ? "Kontakterna är klara." : "Okej, då frågar jag dig efter adresser i stället.")
+        }
+
+        // Påminnelser och Bilder: full åtkomst, läsa och ändra.
+        if todo.contains(.reminders) {
             let granted = await withCheckedContinuation { continuation in
-                EKEventStore().requestWriteOnlyAccessToEvents { ok, _ in continuation.resume(returning: ok) }
+                EKEventStore().requestFullAccessToReminders { ok, _ in continuation.resume(returning: ok) }
             }
-            voice.say(granted ? "Kalendern är klar." : "Okej, då lägger jag inte in något i kalendern.")
+            voice.say(granted ? "Påminnelserna är klara." : "Okej, då rör jag inte dina påminnelser.")
+        }
+        if todo.contains(.photos) {
+            let status = await withCheckedContinuation { continuation in
+                PHPhotoLibrary.requestAuthorization(for: .readWrite) { continuation.resume(returning: $0) }
+            }
+            voice.say(status == .authorized ? "Bilderna är klara." : "Okej, då rör jag inte dina bilder.")
+        }
+
+        // 3. Kalender: full åtkomst, så att SAI kan läsa, lägga till och ta bort händelser.
+        if todo.contains(.calendar) {
+            voice.say("Nu kalendern, så att jag kan se dina möten och boka nya.")
+            let granted = await Task.detached { CalendarAccess.requestFullAccess() }.value
+            voice.say(granted ? "Kalendern är klar." : "Okej, då rör jag inte din kalender.")
         }
 
         // 3. Tillgänglighet: ett reglage för att läsa, klicka och skriva i alla program.
@@ -125,7 +163,7 @@ enum Setup {
     // MARK: - Vad saknas?
 
     enum Need: Equatable {
-        case hearing, documents, calendar, accessibility, files, script(String)
+        case hearing, documents, calendar, contacts, reminders, photos, accessibility, files, script(String)
     }
 
     /// Tillstånd som saknas. AppleScript-program kontrolleras bara om de är igång, eller om
@@ -138,7 +176,11 @@ enum Setup {
         }
         if !canReadDocuments() { needs.append(.documents) }
         let calendar = EKEventStore.authorizationStatus(for: .event)
-        if calendar == .notDetermined { needs.append(.calendar) }  // nej är ett svar: fråga inte igen
+        // Nej är ett svar: fråga inte igen. Bara "lägga till" räcker inte längre: be om full åtkomst.
+        if calendar == .notDetermined || calendar == .writeOnly { needs.append(.calendar) }
+        if CNContactStore.authorizationStatus(for: .contacts) == .notDetermined { needs.append(.contacts) }
+        if EKEventStore.authorizationStatus(for: .reminder) == .notDetermined { needs.append(.reminders) }
+        if PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined { needs.append(.photos) }
         if !AXIsProcessTrusted() { needs.append(.accessibility) }
         if !hasFullDiskAccess() { needs.append(.files) }
         for app in scriptedApps {
@@ -171,7 +213,10 @@ enum Setup {
         var parts = [
             "Mikrofon: \(yes(AVCaptureDevice.authorizationStatus(for: .audio) == .authorized))",
             "Taligenkänning: \(yes(SFSpeechRecognizer.authorizationStatus() == .authorized))",
-            "Kalender: \(yes([.writeOnly, .fullAccess].contains(EKEventStore.authorizationStatus(for: .event))))",
+            "Kalender: \(EKEventStore.authorizationStatus(for: .event) == .fullAccess ? "full" : EKEventStore.authorizationStatus(for: .event) == .writeOnly ? "bara lägga till" : "nej")",
+            "Kontakter: \(yes(CNContactStore.authorizationStatus(for: .contacts) == .authorized))",
+            "Påminnelser: \(yes(EKEventStore.authorizationStatus(for: .reminder) == .fullAccess))",
+            "Bilder: \(yes(PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized))",
             "Tillgänglighet: \(yes(AXIsProcessTrusted()))",
             "Full diskåtkomst: \(yes(hasFullDiskAccess()))",
         ]

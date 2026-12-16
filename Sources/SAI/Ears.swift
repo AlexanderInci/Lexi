@@ -22,6 +22,9 @@ final class Ears {
         self.recognizer = recognizer
     }
 
+    /// Ord taligenkänningen ska vara beredd på: namnet och programmen på datorn.
+    private static let hints = ["SAI", "Sai", "Saj"] + AppNames.hints
+
     var runsOnDevice: Bool { recognizer.supportsOnDeviceRecognition }
 
     static func requestAccess() async -> Bool {
@@ -52,7 +55,7 @@ final class Ears {
         defer { setActive(nil) }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        request.contextualStrings = ["SAI", "Sai", "Saj"]  // hjälper taligenkänningen att höra väckningsordet
+        request.contextualStrings = Ears.hints  // hjälper taligenkänningen att höra väckningsordet
         if recognizer.supportsOnDeviceRecognition {
             request.requiresOnDeviceRecognition = true  // inget ljud lämnar datorn
         }

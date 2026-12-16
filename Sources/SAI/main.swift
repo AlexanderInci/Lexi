@@ -108,6 +108,8 @@ if let index = arguments.firstIndex(of: "--test"), index + 1 < arguments.count {
 // så att animationen rör sig mjukt även när SAI tänker eller talar.
 func voiceLoop() async {
     let brain = await chooseBrain()
+    // Finns den stora hjärnan redan nedladdad: läs in den i bakgrunden, så är den redo för svåra frågor.
+    DeepThinking.warmUpIfDownloaded()
     print("Hjärna: \(brain.name)")
     if Setup.isNeeded || arguments.contains("--setup") {
         await Setup.run(voice: voice)
@@ -161,6 +163,22 @@ func voiceLoop() async {
         // Påminnelser kontrolleras mellan varje lyssning, minst var tjugonde sekund.
         for item in Schedule.takeDue() {
             voice.say("Påminnelse: \(item.text).")
+            announceListening = true
+        }
+        // Ett nytt program som går att styra har öppnats: fråga om lov, men bara mellan samtal.
+        if !awake, let app = AppWatcher.next() {
+            voice.say("Du öppnade \(app.name). Vill du att jag ska kunna styra det? Säg ja eller nej.")
+            Stage.shared.set(.listening)
+            let answer = (try? await ears.listen(pause: 1.0, idleLimit: 8)) ?? ""
+            if !answer.isEmpty { print("Du: \(answer)") }
+            if isYes(answer) {
+                voice.say("Klicka OK i rutan från macOS.")
+                let status = await AppWatcher.requestControl(of: app)
+                voice.say(status == .granted ? "Klart, nu kan jag styra \(app.name)." : "Okej, då låter jag \(app.name) vara.")
+            } else if !answer.isEmpty {
+                AppWatcher.markAsked(app.bundle)
+                voice.say("Okej, jag frågar inte om \(app.name) igen.")
+            }
             announceListening = true
         }
         if announceListening { print(awake ? "… lyssnar" : "… väntar på SAI"); announceListening = false }
@@ -332,6 +350,7 @@ if let index = arguments.firstIndex(of: "--stage-png"), index + 1 < arguments.co
 MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)
     StageController.shared.show()
+    AppWatcher.start()
 }
 Task.detached { await voiceLoop() }
 NSApplication.shared.run()

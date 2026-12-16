@@ -97,7 +97,10 @@ enum AppControl {
     /// Hittar programmet, eller startar det i bakgrunden.
     private static func application(_ name: String) throws -> (AXUIElement, NSRunningApplication) {
         try requireAccess()
-        let wanted = name.lowercased().trimmingCharacters(in: .whitespaces)
+        // "WScode" -> "Visual Studio Code": tolka felhörda namn först.
+        var resolved = name
+        if case .sure(let entry) = AppNames.resolve(name) { resolved = entry.url.deletingPathExtension().lastPathComponent }
+        let wanted = resolved.lowercased().trimmingCharacters(in: .whitespaces)
         func find() -> NSRunningApplication? {
             let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
             return apps.first { ($0.localizedName ?? "").lowercased() == wanted }
@@ -108,7 +111,7 @@ enum AppControl {
 
         let open = Process()
         open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        open.arguments = ["-g", "-a", name]
+        open.arguments = ["-g", "-a", resolved]
         open.standardError = FileHandle.nullDevice
         try open.run()
         open.waitUntilExit()

@@ -141,6 +141,20 @@ Allt stannar på datorn. Filer som ser ut att innehålla lösenord, nycklar elle
 Hjärnan får bara de verktyg som passar frågan (`Hands.catalog(for:)`), och svaren är korta med låg temperatur.
 `SAI_DEBUG=1` visar hur länge varje tankesteg tar.
 
+## Svåra frågor
+
+Frågor med till exempel "varför", "förklara", "jämför" eller "vad är bäst" går till en större lokal hjärna
+(`DeepThinking.swift`, Gemma 3 12B via MLX, eller Gemma 4 26B med 32 GB minne). SAI säger "Bra fråga, jag tänker
+en stund". Den laddas ner i bakgrunden första gången (cirka 8 GB). Fastnar den lilla modellen tar den stora över.
+
+## Program och namn
+
+- Egna verktyg för Safari (öppna, söka på webben, läsa sidan, flikar), Kontakter, Musik och Kalender (läsa, lägga till, ta bort).
+- När du öppnar ett nytt program som kan styras med AppleScript frågar SAI om lov en gång (`AppWatcher.swift`).
+  "SAI, sluta fråga om nya program" stänger av det.
+- Programmens namn ges till taligenkänningen, och felhörda namn tolkas: "WScode" blir Visual Studio Code
+  (`AppNames.swift`). Vid osäkerhet frågar SAI "Menar du …?".
+
 ## Styra alla program
 
 Med tillståndet **Tillgänglighet** kan Sai arbeta i vilket program som helst, i bakgrunden bakom animationen

@@ -40,7 +40,14 @@ struct Hands {
                  arguments: #"{"name": "programmets namn, t.ex. Safari"}"#,
                  risky: false, speaksResult: true) { args in
                 let spoken = try Hands.require(args, "name")
-                guard let app = Hands.findApp(spoken) else { throw ToolError("Hittade inget program som heter \(spoken).") }
+                let app: (name: String, url: URL)
+                switch AppNames.resolve(spoken) {
+                case .sure(let entry): app = (entry.display, entry.url)
+                case .maybe(let entry):
+                    // Taligenkänningen kan ha hört fel: fråga hellre än att öppna fel program.
+                    throw ToolError("Menar du \(entry.display)?", asksUser: true)
+                case .none: throw ToolError("Hittade inget program som heter \(spoken).")
+                }
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
                 // -g: starta i bakgrunden, SAI:s animation ligger kvar framför.
@@ -153,21 +160,13 @@ struct Hands {
                 // Kalender-appen: så att det finns på riktigt, även i telefonen. Bara en gång per händelse.
                 do {
                     if needsCalendar {
-                        try CalendarWriter.add(title: text, start: time, minutes: Int(args["minutes"] ?? "") ?? 60)
+                        try CalendarAccess.add(title: text, start: time, minutes: Int(args["minutes"] ?? "") ?? 60)
                         Schedule.markInCalendar(time: time, text: text)
                     }
                 } catch {
                     return "Jag kommer att påminna dig om \(text), \(Schedule.spoken(time)), men det kom inte in i Kalender. \(error.localizedDescription)"
                 }
                 return "Inlagt i kalendern: \(text), \(Schedule.spoken(time))."
-            },
-            Tool(name: "list_schedule",
-                 description: "Berättar vad som finns i schemat framöver.",
-                 arguments: "{}",
-                 risky: false) { _ in
-                let items = Schedule.upcoming()
-                if items.isEmpty { return "Schemat är tomt." }
-                return items.map { "\(Schedule.spoken($0.time)): \($0.text)" }.joined(separator: ". ")
             },
             Tool(name: "find_file",
                  description: "Söker efter filer och mappar på hela datorn med namn.",
@@ -213,7 +212,7 @@ struct Hands {
                 formatter.dateFormat = "EEEE d MMMM, 'klockan' HH:mm"
                 return "Det är \(formatter.string(from: Date()))."
             },
-        ] + [Knowledge.tool] + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool] + Updater.tools
+        ] + [Knowledge.tool] + CalendarAccess.tools + MacApps.tools + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool, AppWatcher.tool] + Updater.tools
     }
 
     func tool(named name: String) -> Tool? { tools.first { $0.name == name } }
@@ -229,10 +228,15 @@ struct Hands {
     /// en kortare instruktion gör varje tankesteg snabbare och minskar risken att fel verktyg väljs.
     private static let groups: [(words: [String], tools: [String])] = [
         (["mejl", "mail", "mejla", "maila", "e-post", "epost", "inkorg", "skicka", "svara", "utkast", "brev", "adress", "snabel"],
-         ["send_email", "draft_email", "list_emails", "search_email", "read_email"]),
+         ["send_email", "draft_email", "list_emails", "search_email", "read_email", "find_contact"]),
+        (["safari", "webb", "internet", "nätet", "sida", "sidan", "google", "sök på", "länk", "hemsida", "flik",
+          "nyheter", "väder", ".se", ".com", "öppettid"],
+         ["open_website", "web_search", "read_webpage", "list_safari_tabs"]),
+        (["kontakt", "nummer", "telefon", "ring", "adress"], ["find_contact"]),
+        (["musik", "spela", "låt", "pausa", "paus", "nästa", "föregående", "artist", "album", "spellista"], ["music"]),
         (["kalender", "påminn", "boka", "möte", "schema", "imorgon", "i morgon", "idag", "i dag", "vecka", "klockan",
           "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag", "datum", "händelse", "tid "],
-         ["add_schedule", "list_schedule"]),
+         ["add_schedule", "list_calendar", "delete_event"]),
         (["fil", "mapp", "dokument", "skrivbord", "nedladd", "hämtade", "släng", "papperskorg", "radera", "ta bort",
           "hitta", "pdf", "bild", "foto", "ordna", "flytta", "öppna"],
          ["find_file", "open_file", "list_folder", "create_folder", "move_to_trash"]),
@@ -243,6 +247,7 @@ struct Hands {
         (["glöm", "minne", "minns"], ["forget"]),
         (["version", "uppdater", "inloggning", "när datorn startar", "tillstånd", "behörighet", "åtkomst", "tillgång"],
          ["start_at_login", "grant_permissions", "check_for_updates", "install_update", "app_version"]),
+        (["nya program", "nytt program", "sluta fråga", "fråga om"], ["new_app_questions"]),
     ]
     /// Alltid med: billiga och ofta användbara.
     private static let base = ["current_time", "open_app", "search_knowledge", "remember"]
@@ -340,41 +345,13 @@ struct Hands {
     }
 
     /// Hittar ett program på både svenskt och engelskt namn, t.ex. "Kalkylatorn" eller "Calculator".
+    /// Programmet som namnet säkert syftar på (se AppNames för felhörda namn).
     static func findApp(_ spoken: String) -> (name: String, url: URL)? {
-        let folders = ["/Applications", "/Applications/Utilities", "/System/Applications",
-                       "/System/Applications/Utilities", NSHomeDirectory() + "/Applications"]
-        var apps: [(names: [String], display: String, url: URL)] = []
-        for folder in folders {
-            for item in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] where item.hasSuffix(".app") {
-                let url = URL(fileURLWithPath: folder).appendingPathComponent(item)
-                let english = String(item.dropLast(4))
-                let local = swedishName(of: url) ?? english
-                apps.append(([english, local].map(normalize), local, url))
-            }
-        }
-        let wanted = normalize(spoken)
-        // Svensk bestämd form: "Kalkylatorn" -> "Kalkylator", "Kalendern" -> "Kalender".
-        var variants = [wanted]
-        for suffix in ["en", "n", "et", "t"] where wanted.hasSuffix(suffix) && wanted.count > suffix.count + 2 {
-            variants.append(String(wanted.dropLast(suffix.count)))
-        }
-        for variant in variants {
-            if let hit = apps.first(where: { $0.names.contains(variant) }) { return (hit.display, hit.url) }
-        }
-        for variant in variants where variant.count >= 4 {
-            if let hit = apps.first(where: { $0.names.contains { $0.hasPrefix(variant) } }) { return (hit.display, hit.url) }
-        }
-        // Sist: välj det program vars namn delar längst början med det som sades,
-        // t.ex. "anteckningsblocket" -> "Anteckningar". Minst sex tecken måste stämma.
-        func shared(_ a: String, _ b: String) -> Int { zip(a, b).prefix { $0 == $1 }.count }
-        let best = apps.map { app in (app, app.names.map { shared($0, wanted) }.max() ?? 0) }
-            .max { $0.1 < $1.1 }
-        if let best, best.1 >= 6 { return (best.0.display, best.0.url) }
+        if case .sure(let entry) = AppNames.resolve(spoken) { return (entry.display, entry.url) }
         return nil
     }
 
-    /// Läser programmets svenska namn direkt ur programpaketet.
-    private static func swedishName(of app: URL) -> String? {
+    static func swedishName(of app: URL) -> String? {
         let resources = app.appendingPathComponent("Contents/Resources")
         let keys = ["CFBundleDisplayName", "CFBundleName"]
         if let data = try? Data(contentsOf: resources.appendingPathComponent("InfoPlist.loctable")),

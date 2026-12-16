@@ -8,6 +8,14 @@
     <string>SAI</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>SAI lyssnar på din röst för att kunna hjälpa dig.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>SAI läser, lägger till och bockar av dina påminnelser när du ber om det.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>SAI hittar och ordnar dina bilder när du ber om det.</string>
+    <key>NSContactsUsageDescription</key>
+    <string>SAI slår upp mejladresser och telefonnummer i dina kontakter när du ber om det.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>SAI läser dina möten när du frågar om dem, och lägger till eller tar bort händelser när du ber om det.</string>
     <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
     <string>SAI lägger in möten och påminnelser i din kalender när du ber om det.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
