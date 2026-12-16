@@ -25,7 +25,7 @@ enum CalendarAccess {
 
     private static func requireFullAccess() throws {
         guard hasFullAccess || requestFullAccess() else {
-            throw ToolError("Jag har inte tillgång till din kalender. Säg SAI, ge dig tillstånd, så går vi igenom det.", asksUser: true)
+            throw ToolError("Jag har inte tillgång till din kalender. Säg Lexi, ge dig tillstånd, så går vi igenom det.", asksUser: true)
         }
         store.refreshSourcesIfNecessary()
     }
@@ -40,7 +40,7 @@ enum CalendarAccess {
         }
         if !canWrite { _ = requestFullAccess() }
         guard canWrite else {
-            throw ToolError("Jag har inte tillåtelse att skriva i Kalender. Säg SAI, ge dig tillstånd, så går vi igenom det.")
+            throw ToolError("Jag har inte tillåtelse att skriva i Kalender. Säg Lexi, ge dig tillstånd, så går vi igenom det.")
         }
         let event = EKEvent(eventStore: store)
         event.title = title
@@ -100,7 +100,7 @@ enum CalendarAccess {
                 let start = args["from"].flatMap { Schedule.parse($0 + " 00:00") } ?? Calendar.current.startOfDay(for: Date())
                 let days = Int(args["days"] ?? "") ?? 1
                 let found = try events(from: start, days: days)
-                // Gamla påminnelser som bara finns i SAI:s eget schema.
+                // Gamla påminnelser som bara finns i Lexi:s eget schema.
                 let end = Calendar.current.date(byAdding: .day, value: max(1, days), to: start) ?? start
                 let own = Schedule.upcoming().filter { $0.inCalendar != true && $0.time >= start && $0.time < end }
                 if found.isEmpty && own.isEmpty {

@@ -8,7 +8,7 @@ import MLXLMCommon
 import Tokenizers
 
 /// En öppen modell som körs med MLX direkt på datorns grafikprocessor.
-/// Det här är hjärnan som SAI kan träna vidare (LoRA), till skillnad från Apples modell.
+/// Det här är hjärnan som Lexi kan träna vidare (LoRA), till skillnad från Apples modell.
 final class MLXBrain: Brain {
     static let defaultModel = "mlx-community/gemma-4-e4b-it-4bit"
 

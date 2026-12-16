@@ -1,34 +1,36 @@
 import AppKit
+import AVFoundation
 import Foundation
 import SwiftUI
 import Speech
 
-// SAI – Smart Artificiell Intelligens. Röststyrd, lokal och utan skrivgränssnitt.
+// Lexi. Röststyrd, lokal och utan skrivgränssnitt.
 //
-//   SAI                      Röstläge: lyssnar, tänker, utför och svarar med rösten.
-//   SAI --test "mening"      Utvecklarläge: kör en mening utan mikrofon.
-//   SAI --mlx [modell-id]    Använd en öppen MLX-modell (standard: Gemma 4 E4B).
-//   SAI --rules              Använd regelhjärnan i stället för Apples modell.
-//   SAI --yes                Svara ja automatiskt på bekräftelser (bara i testläge).
-//   SAI --setup              Kör guiden för tillstånd igen.
-//   SAI --status             Visar vilka tillstånd SAI har.
-//   SAI --say "mening"       Läser bara upp meningen med SAI:s röst och avslutar.
+//   Lexi                      Röstläge: lyssnar, tänker, utför och svarar med rösten.
+//   Lexi --test "mening"      Utvecklarläge: kör en mening utan mikrofon.
+//   Lexi --mlx [modell-id]    Använd en öppen MLX-modell (standard: Gemma 4 E4B).
+//   Lexi --rules              Använd regelhjärnan i stället för Apples modell.
+//   Lexi --yes                Svara ja automatiskt på bekräftelser (bara i testläge).
+//   Lexi --setup              Kör guiden för tillstånd igen.
+//   Lexi --status             Visar vilka tillstånd Lexi har.
+//   Lexi --say "mening"       Läser bara upp meningen med Lexi:s röst och avslutar.
 
 // Skriv ut loggrader direkt, även när utskriften går till en fil.
 setvbuf(stdout, nil, _IOLBF, 0)
 
 // Startad från Finder, Launchpad eller vid inloggning: då finns ingen terminal och utskriften
-// försvinner. Skriv den i stället till ~/Library/Logs/SAI/sai.log.
+// försvinner. Skriv den i stället till ~/Library/Logs/Lexi/lexi.log.
 func outputGoesNowhere() -> Bool {
     if isatty(STDOUT_FILENO) != 0 { return false }
     var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
     guard fcntl(STDOUT_FILENO, F_GETPATH, &path) != -1 else { return false }  // t.ex. en pipe
     return String(cString: path) == "/dev/null"
 }
+SAIFolders.migrateFromSAI()
 if outputGoesNowhere() {
-    let logs = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/SAI")
+    let logs = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Lexi")
     try? FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
-    let log = logs.appendingPathComponent("sai.log")
+    let log = logs.appendingPathComponent("lexi.log")
     // Börja om när loggen blir stor, så att den inte växer för evigt.
     if let size = try? FileManager.default.attributesOfItem(atPath: log.path)[.size] as? Int, size > 5_000_000 {
         try? FileManager.default.removeItem(at: log)
@@ -36,7 +38,7 @@ if outputGoesNowhere() {
     freopen(log.path, "a", stdout)
     freopen(log.path, "a", stderr)
     setvbuf(stdout, nil, _IOLBF, 0)
-    print("\n— SAI startad \(Date().formatted()) —")
+    print("\n— Lexi startad \(Date().formatted()) —")
 }
 
 let arguments = CommandLine.arguments
@@ -48,7 +50,7 @@ if arguments.contains("--status") {
 }
 let voice = Voice()
 if let index = arguments.firstIndex(of: "--say") {
-    voice.say(index + 1 < arguments.count ? arguments[index + 1] : "Hej, jag är SAI.")
+    voice.say(index + 1 < arguments.count ? arguments[index + 1] : "Hej, jag är Lexi.")
     exit(0)
 }
 let hands = Hands()
@@ -92,9 +94,9 @@ if let index = arguments.firstIndex(of: "--test"), index + 1 < arguments.count {
     print("Hjärna: \(brain.name)")
     let autoYes = arguments.contains("--yes")
     let agent = Agent(brain: brain, hands: hands,
-                      speak: { print("SAI: \($0)") },
+                      speak: { print("Lexi: \($0)") },
                       confirm: { question in
-                          print("SAI: \(question) -> \(autoYes ? "ja" : "nej") (testläge)")
+                          print("Lexi: \(question) -> \(autoYes ? "ja" : "nej") (testläge)")
                           return autoYes
                       })
     print("Du: \(arguments[index + 1])")
@@ -106,7 +108,7 @@ if let index = arguments.firstIndex(of: "--test"), index + 1 < arguments.count {
 }
 
 // Röstläge: animationen tar över skärmen och röstslingan körs i bakgrunden,
-// så att animationen rör sig mjukt även när SAI tänker eller talar.
+// så att animationen rör sig mjukt även när Lexi tänker eller talar.
 func voiceLoop() async {
     let brain = await chooseBrain()
     // Finns den stora hjärnan redan nedladdad: läs in den i bakgrunden, så är den redo för svåra frågor.
@@ -116,8 +118,8 @@ func voiceLoop() async {
         await Setup.run(voice: voice)
     }
     guard await Ears.requestAccess() else {
-        print("SAI behöver tillgång till mikrofon och taligenkänning.")
-        print("Öppna Systeminställningar > Integritet och säkerhet och slå på det för appen du startade SAI från.")
+        print("Lexi behöver tillgång till mikrofon och taligenkänning.")
+        print("Öppna Systeminställningar > Integritet och säkerhet och slå på det för appen du startade Lexi från.")
         exit(1)
     }
     guard let ears = Ears() else {
@@ -136,9 +138,9 @@ func voiceLoop() async {
                           return isYes(answer)
                       })
 
-    voice.say(L("Hej, jag är SAI. Säg SAI när du behöver mig.", "Hi, I'm SAI. Say SAI when you need me."))
+    voice.say(L("Hej, jag är Lexi.", "Hi, I'm Lexi."))
 
-    // Har SAI uppdaterats sedan förra gången? Berätta vad som är nytt.
+    // Har Lexi uppdaterats sedan förra gången? Berätta vad som är nytt.
     if let news = Release.updateAnnouncement() { voice.say(news) }
     Release.markRun()
 
@@ -156,8 +158,9 @@ func voiceLoop() async {
         voice.say(L("Missad påminnelse: \(item.text), \(Schedule.spoken(item.time)).", "Missed reminder: \(item.text)."))
     }
 
-    // Väckningsord: SAI gör bara något när användaren säger "SAI". Efter ett svar är SAI vaken
-    // i några sekunder, så att samtalet kan fortsätta utan att säga "SAI" igen.
+    // Väckningsord: Lexi gör bara något när namnet finns med, var som helst i meningen. Efter ett svar
+    // är Lexi vaken i 30 sekunder: då räcker det att användaren pratar, med sin egen röst.
+    SpeakerID.prepare()
     var awake = false
     var announceListening = true
     while true {
@@ -183,31 +186,40 @@ func voiceLoop() async {
             }
             announceListening = true
         }
-        if announceListening { print(awake ? "… lyssnar" : "… väntar på SAI"); announceListening = false }
+        if announceListening { print(awake ? "… lyssnar" : "… viloläge"); announceListening = false }
         Stage.shared.set(awake ? .listening : .waiting)
         let heard: String
         do {
-            heard = try await ears.listen(idleLimit: awake ? 10 : 20)
+            heard = try await ears.listen(idleLimit: awake ? 30 : 20)
         } catch {
             print("Kunde inte lyssna: \(error.localizedDescription)")
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             continue
         }
         if heard.isEmpty {
-            if awake { awake = false; announceListening = true }  // ingen fortsatte: vänta på SAI igen
+            if awake { awake = false; announceListening = true }  // ingen fortsatte: vänta på Lexi igen
             continue
         }
         let (called, rest) = WakeWord.split(heard)
-        // Utan "SAI" och utan pågående samtal: inte till SAI. Skrivs bara i den lokala loggen,
+        // Utan "Lexi" och utan pågående samtal: inte till Lexi. Skrivs bara i den lokala loggen,
         // så att man kan se vad taligenkänningen gjorde av namnet. Skickas aldrig till hjärnan.
         if !called && !awake {
-            print("  (hörde, inte till SAI: \(heard))")
+            print("  (hörde, inte till Lexi: \(heard))")
+            continue
+        }
+        let audio = ears.lastAudio
+        if called {
+            // Namnet sades: användarens röst. Lär dig hur den låter, i bakgrunden.
+            Task.detached(priority: .utility) { SpeakerID.learn(audio.samples, rate: audio.rate) }
+        } else if let check = SpeakerID.isUser(audio.samples, rate: audio.rate), !check.match {
+            // Vaken, men det var inte användarens röst (tv, radio, någon annan): lyssna vidare.
+            print("  (hörde en annan röst, \(String(format: "%.2f", check.score)): \(heard))")
             continue
         }
         let command = called ? rest : heard
         print("Du: \(heard)")
         if command.isEmpty {
-            // Bara "SAI": vakna tyst. Animationen visar att SAI lyssnar, inget behöver sägas.
+            // Bara "Lexi": vakna tyst. Animationen visar att Lexi lyssnar, inget behöver sägas.
             awake = true
             announceListening = true
             continue
@@ -227,7 +239,7 @@ func voiceLoop() async {
         Stage.shared.set(.thinking)
         Interrupt.reset()
         let work = Task { await agent.handle(command) }
-        // Medan SAI tänker och arbetar: lyssna efter "SAI, avbryt" och håll koll på tiden.
+        // Medan Lexi tänker och arbetar: lyssna efter "Lexi, avbryt" och håll koll på tiden.
         let watcher = Task {
             let started = Date()
             while !Task.isCancelled {
@@ -262,7 +274,7 @@ func voiceLoop() async {
             break
         }
         Interrupt.reset()
-        // "SAI, ge dig tillstånd": guiden körs när svaret är uppläst.
+        // "Lexi, ge dig tillstånd": guiden körs när svaret är uppläst.
         if Setup.requested {
             Setup.requested = false
             await Setup.run(voice: voice)
@@ -290,7 +302,7 @@ func voiceLoop() async {
         }
         // Nytt språk eller ny röst: starta om, så börjar allt om på det nya valet.
         if Prefs.restartRequested { Prefs.restart() }
-        // Program som SAI använde kan ha tagit tangentbordet: ta tillbaka det.
+        // Program som Lexi använde kan ha tagit tangentbordet: ta tillbaka det.
         StageController.refocusSoon()
         awake = true
         announceListening = true
@@ -305,7 +317,7 @@ if let index = arguments.firstIndex(of: "--transcribe"), index + 1 < arguments.c
         for file in files {
             let request = SFSpeechURLRecognitionRequest(url: URL(fileURLWithPath: file))
             request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-            request.contextualStrings = ["SAI"]
+            request.contextualStrings = ["Lexi"]
             let text: String = await withCheckedContinuation { continuation in
                 var done = false
                 recognizer.recognitionTask(with: request) { result, error in
@@ -321,6 +333,29 @@ if let index = arguments.firstIndex(of: "--transcribe"), index + 1 < arguments.c
                 }
             }
             print("\((file as NSString).lastPathComponent): \(text)")
+        }
+        exit(0)
+    }
+    dispatchMain()
+}
+
+// Utvecklarläge: jämför rösterna i ljudfiler med varandra (röstigenkänningen) och avsluta.
+if let index = arguments.firstIndex(of: "--speaker-test"), index + 1 < arguments.count {
+    let files = Array(arguments[(index + 1)...])
+    Task.detached {
+        guard await SpeakerID.waitUntilReady(seconds: 20) else { print("modellen laddades inte"); exit(1) }
+        var vectors: [(String, [Float])] = []
+        for file in files {
+            guard let audio = try? AVAudioFile(forReading: URL(fileURLWithPath: file)),
+                  let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(audio.length)),
+                  (try? audio.read(into: buffer)) != nil, let channel = buffer.floatChannelData?[0] else { print("kan inte läsa \(file)"); continue }
+            let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+            if let v = SpeakerID.embedding(samples, rate: audio.processingFormat.sampleRate) {
+                vectors.append(((file as NSString).lastPathComponent, v))
+            }
+        }
+        for (a, va) in vectors {
+            print(a, vectors.map { String(format: "%.2f", SpeakerID.similarity(va, $0.1)) }.joined(separator: " "))
         }
         exit(0)
     }

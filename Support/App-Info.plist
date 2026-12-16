@@ -5,16 +5,16 @@
     <key>CFBundleIdentifier</key>
     <string>se.sai.assistant</string>
     <key>CFBundleName</key>
-    <string>SAI</string>
+    <string>Lexi</string>
     <key>CFBundleDisplayName</key>
-    <string>SAI</string>
+    <string>Lexi</string>
     <key>CFBundleExecutable</key>
-    <string>SAI</string>
+    <string>Lexi</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <!-- Flödet för uppdateringar (Sparkle-format): appcast.xml i den senaste releasen på GitHub. -->
     <key>SUFeedURL</key>
-    <string>https://github.com/AlexanderInci/SAI/releases/latest/download/appcast.xml</string>
+    <string>https://github.com/AlexanderInci/Lexi/releases/latest/download/appcast.xml</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleShortVersionString</key>
@@ -23,24 +23,24 @@
     <string>2</string>
     <key>LSMinimumSystemVersion</key>
     <string>27.0</string>
-    <!-- Inget fönster och ingen Dock-ikon: SAI styrs bara med rösten. -->
+    <!-- Inget fönster och ingen Dock-ikon: Lexi styrs bara med rösten. -->
     <key>LSUIElement</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>SAI lyssnar på din röst för att kunna hjälpa dig.</string>
+    <string>Lexi lyssnar på din röst för att kunna hjälpa dig.</string>
     <key>NSRemindersFullAccessUsageDescription</key>
-    <string>SAI läser, lägger till och bockar av dina påminnelser när du ber om det.</string>
+    <string>Lexi läser, lägger till och bockar av dina påminnelser när du ber om det.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>SAI hittar och ordnar dina bilder när du ber om det.</string>
+    <string>Lexi hittar och ordnar dina bilder när du ber om det.</string>
     <key>NSContactsUsageDescription</key>
-    <string>SAI slår upp mejladresser och telefonnummer i dina kontakter när du ber om det.</string>
+    <string>Lexi slår upp mejladresser och telefonnummer i dina kontakter när du ber om det.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
-    <string>SAI läser dina möten när du frågar om dem, och lägger till eller tar bort händelser när du ber om det.</string>
+    <string>Lexi läser dina möten när du frågar om dem, och lägger till eller tar bort händelser när du ber om det.</string>
     <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
-    <string>SAI lägger in möten och påminnelser i din kalender när du ber om det.</string>
+    <string>Lexi lägger in möten och påminnelser i din kalender när du ber om det.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>SAI gör om ditt tal till text, lokalt på datorn.</string>
+    <string>Lexi gör om ditt tal till text, lokalt på datorn.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>SAI styr dina program när du ber om det, till exempel för att skriva anteckningar.</string>
+    <string>Lexi styr dina program när du ber om det, till exempel för att skriva anteckningar.</string>
 </dict>
 </plist>

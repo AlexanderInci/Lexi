@@ -1,11 +1,11 @@
 import AppKit
 import Foundation
 
-/// Uppdateringar: frågar en gång om dygnet om det finns en nyare version av SAI.
+/// Uppdateringar: frågar en gång om dygnet om det finns en nyare version av Lexi.
 ///
 /// Flödet läses från Info.plist-nyckeln `SUFeedURL` och har samma format som Sparkle
 /// (en appcast i RSS), så att samma flöde fungerar när Sparkle byggs in för själva installationen.
-/// Det här är SAI:s enda anrop över nätet. Inget om användaren skickas: bara en vanlig hämtning av flödet.
+/// Det här är Lexi:s enda anrop över nätet. Inget om användaren skickas: bara en vanlig hämtning av flödet.
 enum Updater {
     struct Available {
         let version: String
@@ -14,7 +14,7 @@ enum Updater {
     }
 
     /// Adressen till flödet, t.ex. https://github.com/…/releases/latest/download/appcast.xml.
-    /// Tom tills SAI läggs ut på nätet.
+    /// Tom tills Lexi läggs ut på nätet.
     static var feedURL: URL? {
         // Bara för test: SAI_FEED_URL=file:///…/appcast.xml
         if let test = ProcessInfo.processInfo.environment["SAI_FEED_URL"], let url = URL(string: test) { return url }
@@ -25,7 +25,7 @@ enum Updater {
 
     private static let lastCheckKey = "SAILastUpdateCheck"
 
-    /// Dags att fråga igen? Högst en gång per dygn, så att SAI inte stör eller använder nätet i onödan.
+    /// Dags att fråga igen? Högst en gång per dygn, så att Lexi inte stör eller använder nätet i onödan.
     static var isDue: Bool {
         let last = UserDefaults.standard.double(forKey: lastCheckKey)
         return Date().timeIntervalSince1970 - last > 24 * 3600
@@ -35,7 +35,7 @@ enum Updater {
     static func check() async throws -> Available? {
         guard let feedURL else { return nil }
         var request = URLRequest(url: feedURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.setValue("SAI/\(Release.current)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Lexi/\(Release.current)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 { return nil }  // filer (test) har ingen statuskod
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
@@ -45,12 +45,12 @@ enum Updater {
         return newest
     }
 
-    /// Meningen SAI säger när det finns en ny version.
+    /// Meningen Lexi säger när det finns en ny version.
     static func question(for update: Available) -> String {
         if Prefs.language == .en {
-            return "There's a new version of SAI, \(Release.spokenVersion(update.version)). Do you want me to get it? Say yes or no."
+            return "There's a new version of Lexi, \(Release.spokenVersion(update.version)). Do you want me to get it? Say yes or no."
         }
-        var text = "Det finns en ny version av SAI, \(Release.spokenVersion(update.version))."
+        var text = "Det finns en ny version av Lexi, \(Release.spokenVersion(update.version))."
         if let notes = update.notes, !notes.isEmpty { text += " Nytt: \(notes)" }
         return text + " Vill du att jag hämtar den? Säg ja eller nej."
     }
@@ -62,8 +62,8 @@ enum Updater {
         }
         StageController.setVisible(false)  // annars ligger animationen över nedladdningen
         NSWorkspace.shared.open(url)
-        return L("Jag har öppnat nedladdningen. Öppna filen och dra SAI till Program, så startar jag om med den nya versionen.",
-                 "I've opened the download. Open the file and drag SAI to Applications, and I'll restart with the new version.")
+        return L("Jag har öppnat nedladdningen. Öppna filen och dra Lexi till Program, så startar jag om med den nya versionen.",
+                 "I've opened the download. Open the file and drag Lexi to Applications, and I'll restart with the new version.")
     }
 
     /// Senast hittade uppdatering, som install_update hämtar.
@@ -85,10 +85,10 @@ enum Updater {
     static var tools: [Tool] {
         [
             Tool(name: "check_for_updates",
-                 description: "Kollar om det finns en nyare version av SAI att hämta.",
+                 description: "Kollar om det finns en nyare version av Lexi att hämta.",
                  arguments: "{}", risky: false, speaksResult: true) { _ in
                 guard feedURL != nil else {
-                    return "Jag kan inte söka efter uppdateringar än, eftersom SAI inte finns att ladda ner på nätet ännu. Du kör version \(Release.spokenVersion(Release.current))."
+                    return "Jag kan inte söka efter uppdateringar än, eftersom Lexi inte finns att ladda ner på nätet ännu. Du kör version \(Release.spokenVersion(Release.current))."
                 }
                 switch checkBlocking() {
                 case .failure:
@@ -101,10 +101,10 @@ enum Updater {
                 }
             },
             Tool(name: "install_update",
-                 description: "Hämtar den nya versionen av SAI som check_for_updates hittade.",
+                 description: "Hämtar den nya versionen av Lexi som check_for_updates hittade.",
                  arguments: "{}", risky: true, speaksResult: true,
                  confirmation: { _ in
-                     "Ska jag hämta SAI version \(Release.spokenVersion(pending?.version ?? "")) nu? Säg ja eller nej."
+                     "Ska jag hämta Lexi version \(Release.spokenVersion(pending?.version ?? "")) nu? Säg ja eller nej."
                  },
                  precheck: { _, _ in
                      if pending == nil { throw ToolError("Jag har ingen ny version att hämta. Be mig kolla efter uppdateringar först.", asksUser: true) }
@@ -113,9 +113,9 @@ enum Updater {
                 return install(update)
             },
             Tool(name: "app_version",
-                 description: "Berättar vilken version av SAI som körs.",
+                 description: "Berättar vilken version av Lexi som körs.",
                  arguments: "{}", risky: false, speaksResult: true) { _ in
-                "Jag är SAI version \(Release.spokenVersion(Release.current))."
+                "Jag är Lexi version \(Release.spokenVersion(Release.current))."
             },
         ]
     }

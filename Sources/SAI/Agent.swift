@@ -102,7 +102,7 @@ final class Agent {
         return rewritten.prefix(1).uppercased() + rewritten.dropFirst()
     }
 
-    /// Ber användaren SAI att minnas något? "Kom ihåg att…", "spara att…", "glöm inte…".
+    /// Ber användaren Lexi att minnas något? "Kom ihåg att…", "spara att…", "glöm inte…".
     static func asksToRemember(_ said: String) -> Bool {
         let text = said.lowercased()
         return ["kom ihåg", "komihåg", "kom i håg", "spara att", "spara det", "glöm inte", "lägg på minnet", "minns att", "notera att",
@@ -194,7 +194,7 @@ final class Agent {
         return formatter.string(from: Date())
     }
 
-    /// Det SAI minns om användaren, så att det alltid finns med när hjärnan tänker.
+    /// Det Lexi minns om användaren, så att det alltid finns med när hjärnan tänker.
     static func memoryBlock() -> String {
         let memories = Memory.all().suffix(40)
         if memories.isEmpty { return "" }
@@ -206,14 +206,14 @@ final class Agent {
         if WakeWord.isHelpCall(heard) {
             history.append("Användare: \(heard)")
             await say(L("Med vadå?", "With what?"))
-            history.append("SAI: " + L("Med vadå?", "With what?"))
+            history.append("Lexi: " + L("Med vadå?", "With what?"))
             return
         }
         if Agent.asksWhatYouKnow(heard) {
             // "Vad vet du om mig?": läs upp minnet direkt, så att modellen inte hittar på något.
             history.append("Användare: \(heard)")
             let answer = Agent.whatIKnow()
-            history.append("SAI: \(answer)")
+            history.append("Lexi: \(answer)")
             await say(answer)
             return
         }
@@ -240,7 +240,7 @@ final class Agent {
             let (result, _) = await run("forget", ["phrase": phrase])
             let spoken = result == Agent.declined ? L("Okej, då låter jag bli.", "Okay, I won't.")
                 : (result.hasPrefix("Misslyckades: ") ? String(result.dropFirst("Misslyckades: ".count)) : result)
-            history.append("SAI: \(spoken)")
+            history.append("Lexi: \(spoken)")
             await say(spoken)
             return
         }
@@ -251,14 +251,14 @@ final class Agent {
             let (result, _) = await run("open_app", ["name": name])
             let spoken = result.hasPrefix("Misslyckades: ") ? String(result.dropFirst("Misslyckades: ".count))
                 : (result.hasPrefix(Agent.askPrefix) ? String(result.dropFirst(Agent.askPrefix.count)) : result)
-            history.append("SAI: \(spoken)")
+            history.append("Lexi: \(spoken)")
             await say(spoken)
             return
         }
         if let fact = Agent.factToRemember(heard) {
             let (result, _) = await run("remember", ["fact": fact])
             let spoken = result.hasPrefix("Misslyckades: ") ? String(result.dropFirst("Misslyckades: ".count)) : result
-            history.append("SAI: \(spoken)")
+            history.append("Lexi: \(spoken)")
             await say(spoken)
             return
         }
@@ -289,7 +289,7 @@ final class Agent {
         var calls = Set<String>()
         var succeededReads = Set<String>()
         for _ in 0..<maxSteps {
-            // "SAI, avbryt" eller för lång tid: sluta tyst, huvudslingan säger vad som hände.
+            // "Lexi, avbryt" eller för lång tid: sluta tyst, huvudslingan säger vad som hände.
             if Interrupt.requested || Task.isCancelled { return }
             let raw: String
             do {
@@ -308,7 +308,7 @@ final class Agent {
             if ProcessInfo.processInfo.environment["SAI_DEBUG"] != nil { print("  (hjärnan) \(raw)") }
             switch Step.parse(raw, isTool: { self.hands.tool(named: $0) != nil }) {
             case .say(let text):
-                history.append("SAI: \(text)")
+                history.append("Lexi: \(text)")
                 await say(text)
                 return
 
@@ -316,7 +316,7 @@ final class Agent {
                 // Läsverktyg som redan har gett svar körs inte igen: svaret finns redan i samtalet.
                 if succeededReads.contains(name) {
                     if let text = Step.sayText(in: raw) {
-                        history.append("SAI: \(text)")
+                        history.append("Lexi: \(text)")
                         await say(text)
                         return
                     }
@@ -327,7 +327,7 @@ final class Agent {
                 if calls.contains(call) || (calls.contains(where: { $0.hasPrefix(name + " ") }) && Step.sayText(in: raw) != nil) {
                     // Hjärnan upprepar verktyget men har redan skrivit svaret: säg det.
                     if let text = Step.sayText(in: raw) {
-                        history.append("SAI: \(text)")
+                        history.append("Lexi: \(text)")
                         await say(text)
                         return
                     }
@@ -336,25 +336,25 @@ final class Agent {
                     continue
                 }
                 calls.insert(call)
-                history.append("SAI använder \(name) med \(args)")
+                history.append("Lexi använder \(name) med \(args)")
                 let (result, succeeded) = await run(name, args)
                 if Interrupt.requested { return }
                 if result.hasPrefix(Agent.askPrefix) {
                     // Något saknas som bara användaren vet: fråga direkt.
                     let question = String(result.dropFirst(Agent.askPrefix.count))
-                    history.append("SAI: \(question)")
+                    history.append("Lexi: \(question)")
                     await say(question)
                     return
                 }
                 if result == Agent.declined {
                     // Användaren sa nej: svara kort själv i stället för att låta hjärnan förklara.
-                    history.append("SAI: Okej, då låter jag bli.")
+                    history.append("Lexi: Okej, då låter jag bli.")
                     await say(L("Okej, då låter jag bli.", "Okay, I won't."))
                     return
                 }
                 if succeeded, hands.tool(named: name)?.speaksResult == true {
                     // Åtgärden lyckades: säg resultatet direkt, det är snabbare och kan inte bli fel.
-                    history.append("SAI: \(result)")
+                    history.append("Lexi: \(result)")
                     await say(result)
                     return
                 }
@@ -369,7 +369,7 @@ final class Agent {
         }
         // Hjärnan kom inte fram till ett svar men ett verktyg hittade något: säg det enkelt.
         if let fallback, !fallback.isEmpty {
-            history.append("SAI: \(fallback)")
+            history.append("Lexi: \(fallback)")
             await say(fallback)
             return
         }
@@ -381,7 +381,7 @@ final class Agent {
         speak(await localized(text))
     }
 
-    /// Svensk text till engelska när SAI pratar engelska. Annars som den är.
+    /// Svensk text till engelska när Lexi pratar engelska. Annars som den är.
     func localized(_ text: String) async -> String {
         guard Prefs.language == .en, Agent.looksSwedish(text), !(brain is RuleBrain) else { return text }
         let instruction = "Translate the text to natural spoken English. Keep names, numbers and email addresses as they are. Reply with only the translation."

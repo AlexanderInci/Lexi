@@ -143,7 +143,7 @@ enum MacApps {
                      risky: false) { args in
                     let name = try Hands.require(args, "name")
                     guard hasAccess || requestAccess() else {
-                        throw ToolError("Jag har inte tillgång till dina kontakter. Säg SAI, ge dig tillstånd, så går vi igenom det.", asksUser: true)
+                        throw ToolError("Jag har inte tillgång till dina kontakter. Säg Lexi, ge dig tillstånd, så går vi igenom det.", asksUser: true)
                     }
                     let keys = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactNicknameKey,
                                 CNContactEmailAddressesKey, CNContactPhoneNumbersKey, CNContactOrganizationNameKey] as [CNKeyDescriptor]

@@ -53,7 +53,7 @@ struct RuleBrain: Brain {
 
         if ["skapat dig", "skapade dig", "gjort dig", "ligger bakom dig", "äger dig", "kommer du ifrån", "vem är du"]
             .contains(where: lower.contains) {
-            return json(["say": "Jag heter SAI och är skapad av \(Identity.creator)."])
+            return json(["say": "Jag heter Lexi och är skapad av \(Identity.creator)."])
         }
         if let name = after(["öppna ", "starta "], in: text) {
             return tool("open_app", ["name": name.capitalizedFirst])

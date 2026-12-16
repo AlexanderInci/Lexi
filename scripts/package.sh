@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Paketerar det byggda programmet till en SAI.app på angiven plats, med ikon, version och signatur.
-#   scripts/package.sh /Applications/SAI.app
+# Paketerar det byggda programmet till en Lexi.app på angiven plats, med ikon, version och signatur.
+#   scripts/package.sh /Applications/Lexi.app
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PRODUCTS=.build/xcode/Build/Products/Release
@@ -8,7 +8,7 @@ APP=$1
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp $PRODUCTS/SAI "$APP/Contents/MacOS/SAI"
+cp $PRODUCTS/SAI "$APP/Contents/MacOS/Lexi"
 cp Support/App-Info.plist "$APP/Contents/Info.plist"
 # Versionen bestäms på ett enda ställe: Sources/SAI/Release.swift.
 VERSION=$(sed -n 's/.*static let current = "\(.*\)".*/\1/p' Sources/SAI/Release.swift)

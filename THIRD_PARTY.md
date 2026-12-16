@@ -1,6 +1,6 @@
 # Tredjepartskomponenter
 
-SAI är licensierad under GPL-3.0 (se `LICENSE`). Appen bygger på följande komponenter, som har egna licenser.
+Lexi är licensierad under GPL-3.0 (se `LICENSE`). Appen bygger på följande komponenter, som har egna licenser.
 
 ## Inbyggt i appen
 
@@ -33,3 +33,9 @@ Rösten **Alma** (`sv_SE-alma-medium`) av yeagersthlm, licensierad under
 De engelska rösterna hämtar appen själv första gången engelska väljs.
 
 Röstmotorn och rösten ligger inte i git, utan hämtas av `scripts/fetch-deps.sh` från sherpa-onnx releaser.
+
+## Röstigenkänning
+
+Modellen **CAM++** (`3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx`) från
+[3D-Speaker](https://github.com/modelscope/3D-Speaker), Apache-2.0, paketerad av sherpa-onnx.
+Lexi hämtar den första gången (cirka 30 MB) för att känna igen användarens röst.

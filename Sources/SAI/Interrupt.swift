@@ -1,6 +1,6 @@
 import Foundation
 
-/// Avbrott: användaren sa "SAI, avbryt" medan SAI tänkte, eller uppgiften tog för lång tid.
+/// Avbrott: användaren sa "Lexi, avbryt" medan Lexi tänkte, eller uppgiften tog för lång tid.
 /// Agenten och verktygen kollar flaggan och slutar så fort de kan.
 enum Interrupt {
     enum Reason { case user, timeout }
@@ -13,7 +13,7 @@ enum Interrupt {
     static var current: Reason? { lock.lock(); defer { lock.unlock() }; return reason }
     static var requested: Bool { current != nil }
 
-    /// Längsta tid en uppgift får ta innan SAI ger upp och säger det.
+    /// Längsta tid en uppgift får ta innan Lexi ger upp och säger det.
     /// Den stora hjärnan får mer tid (sätts av agenten).
     nonisolated(unsafe) static var taskLimit: TimeInterval = 90
 }

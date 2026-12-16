@@ -17,13 +17,11 @@ struct Voice {
         }
     }
 
-    /// Namnet skrivs SAI men uttalas Saj. Rösten skulle annars läsa S-A-I som bokstäver.
-    static func pronounced(_ text: String) -> String {
-        text.replacingOccurrences(of: #"\b(SAI|Sai|sai)\b"#, with: Prefs.language == .en ? "Sigh" : "Saj", options: .regularExpression)
-    }
+    /// Namnet Lexi läses rätt av rösterna. (Förr hette appen SAI, som annars lästes som bokstäver.)
+    static func pronounced(_ text: String) -> String { text }
 
     func say(_ text: String) {
-        print("SAI: \(text)")
+        print("Lexi: \(text)")
         Stage.shared.speaking(text)
         speaker.speak(Voice.pronounced(text))
         Stage.shared.setLevel(0)
@@ -112,7 +110,7 @@ private final class PiperSpeaker: Speaker {
             return min(1, (sum / Float(end - start)).squareRoot() * 4)
         }
 
-        // Vänta tills ljudet har spelats klart, så att SAI inte hör sig själv.
+        // Vänta tills ljudet har spelats klart, så att Lexi inte hör sig själv.
         let done = DispatchSemaphore(value: 0)
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in done.signal() }
         player.play()

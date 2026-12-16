@@ -23,7 +23,11 @@ final class Ears {
     }
 
     /// Ord taligenkänningen ska vara beredd på: namnet och programmen på datorn.
-    private static let hints = ["SAI", "Sai", "Saj"] + AppNames.hints
+    private static let hints = ["Lexi", "Lexie"] + AppNames.hints
+
+    /// Ljudet från den senaste vanliga lyssningen (kanal 1, appens samplingsfrekvens): för röstigenkänningen.
+    private var audio: (samples: [Float], rate: Double) = ([], 48000)
+    var lastAudio: (samples: [Float], rate: Double) { lock.lock(); defer { lock.unlock() }; return audio }
 
     var runsOnDevice: Bool { recognizer.supportsOnDeviceRecognition }
 
@@ -62,8 +66,13 @@ final class Ears {
 
         let input = engine.inputNode
         input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
+        let format = input.outputFormat(forBus: 0)
+        let collected = AudioCollector()
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             request.append(buffer)
+            if showOnStage, let samples = buffer.floatChannelData?[0] {
+                collected.append(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
+            }
             // Ljudnivån till animationen.
             if showOnStage, let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 {
                 var sum: Float = 0
@@ -94,7 +103,11 @@ final class Ears {
             task.cancel()
             engine.stop()
             input.removeTap(onBus: 0)
-            if showOnStage { Stage.shared.setLevel(0) }
+            if showOnStage {
+                Stage.shared.setLevel(0)
+                let samples = collected.samples
+                lock.lock(); audio = (samples, format.sampleRate); lock.unlock()
+            }
         }
         let start = Date()
         while true {
@@ -113,6 +126,19 @@ final class Ears {
 
         return state.snapshot().text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
+}
+
+/// Samlar ljudet under en lyssning, högst 30 sekunder.
+private final class AudioCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private var buffer: [Float] = []
+
+    func append(_ samples: UnsafeBufferPointer<Float>) {
+        lock.lock(); defer { lock.unlock() }
+        if buffer.count < 48000 * 30 { buffer.append(contentsOf: samples) }
+    }
+
+    var samples: [Float] { lock.lock(); defer { lock.unlock() }; return buffer }
 }
 
 private final class ListenState: @unchecked Sendable {

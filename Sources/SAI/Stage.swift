@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-// Scenen: SAI:s ansikte. Ett helskärmsfönster med ett levande partikelklot som visar
-// om SAI lyssnar, hör dig, tänker eller talar, och som rör sig med ljudet.
+// Scenen: Lexi:s ansikte. Ett helskärmsfönster med ett levande partikelklot som visar
+// om Lexi lyssnar, hör dig, tänker eller talar, och som rör sig med ljudet.
 
 /// Läget som animationen visar.
 enum StageMode: String {
@@ -11,7 +11,7 @@ enum StageMode: String {
     var label: String {
         switch self {
         case .starting: return "STARTAR"
-        case .waiting: return L("SÄG ”SAI”", "SAY ”SAI”")
+        case .waiting: return L("VILOLÄGE", "RESTING")
         case .listening: return "LYSSNAR"
         case .hearing: return "HÖR DIG"
         case .thinking: return "TÄNKER"
@@ -53,7 +53,7 @@ final class Stage: ObservableObject, @unchecked Sendable {
 
     func hearing(_ text: String) {
         DispatchQueue.main.async {
-            // I väntläget visas bara tal som innehåller "SAI": annat prat är inte till SAI.
+            // I väntläget visas bara tal som innehåller "Lexi": annat prat är inte till Lexi.
             if self.mode == .waiting {
                 guard WakeWord.contains(text) else { return }
                 self.mode = .hearing
@@ -85,7 +85,7 @@ final class StageWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 53 {  // Esc: dölj, SAI fortsätter lyssna
+        if event.keyCode == 53 {  // Esc: dölj, Lexi fortsätter lyssna
             StageController.shared.hide()
         } else {
             super.keyDown(with: event)
@@ -147,11 +147,11 @@ final class StageController: NSObject, NSMenuDelegate {
     @objc private func toggleLogin() {
         let on = !LoginItem.isOn
         let message = LoginItem.set(on)
-        print("SAI: \(message)")
+        print("Lexi: \(message)")
     }
 
     @objc private func openLog() {
-        let log = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/SAI/sai.log")
+        let log = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Lexi/lexi.log")
         if FileManager.default.fileExists(atPath: log.path) {
             hide()  // annars ligger animationen över loggen
             NSWorkspace.shared.open(log)
@@ -171,11 +171,11 @@ final class StageController: NSObject, NSMenuDelegate {
         switchFromMenu { Prefs.change(gender: gender) }
     }
 
-    /// Hämtar rösten om den saknas (kan ta en halv minut) och startar sedan om SAI.
+    /// Hämtar rösten om den saknas (kan ta en halv minut) och startar sedan om Lexi.
     private func switchFromMenu(_ change: @escaping @Sendable () -> String) {
         Task.detached {
             let message = change()
-            print("SAI: \(message)")
+            print("Lexi: \(message)")
             Prefs.restart()
         }
     }
@@ -186,7 +186,7 @@ final class StageController: NSObject, NSMenuDelegate {
         window.backgroundColor = .black
         window.isOpaque = true
         window.hasShadow = false
-        // Ovanför alla vanliga program, så att det SAI gör sker i bakgrunden. Under systemets
+        // Ovanför alla vanliga program, så att det Lexi gör sker i bakgrunden. Under systemets
         // egna dialogrutor, så att frågor om tillstånd fortfarande syns.
         window.level = .floating
         window.hidesOnDeactivate = false
@@ -195,17 +195,17 @@ final class StageController: NSObject, NSMenuDelegate {
         window.contentView = NSHostingView(rootView: StageView(stage: Stage.shared))
         self.window = window
 
-        // Menyradsikon: visa SAI igen efter Esc, start vid inloggning, loggen och avsluta.
+        // Menyradsikon: visa Lexi igen efter Esc, start vid inloggning, loggen och avsluta.
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "SAI")
+        item.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Lexi")
         let menu = NSMenu()
         menu.delegate = self
-        let version = menu.addItem(withTitle: "SAI version \(Release.current)", action: nil, keyEquivalent: "")
+        let version = menu.addItem(withTitle: "Lexi version \(Release.current)", action: nil, keyEquivalent: "")
         version.isEnabled = false
         menu.addItem(.separator())
-        menu.addItem(withTitle: L("Visa SAI", "Show SAI"), action: #selector(showFromMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("Visa Lexi", "Show Lexi"), action: #selector(showFromMenu), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        // Språk och röst: en bock vid det valda. Ett byte startar om SAI.
+        // Språk och röst: en bock vid det valda. Ett byte startar om Lexi.
         let languageMenu = NSMenu()
         for lang in Lang.allCases {
             let entry = languageMenu.addItem(withTitle: lang == .sv ? "Svenska" : "English", action: #selector(chooseLanguage(_:)), keyEquivalent: "")
@@ -224,13 +224,13 @@ final class StageController: NSObject, NSMenuDelegate {
         }
         menu.addItem(withTitle: L("Röst", "Voice"), action: nil, keyEquivalent: "").submenu = voiceMenu
         menu.addItem(.separator())
-        let login = menu.addItem(withTitle: L("Starta SAI vid inloggning", "Open SAI at login"), action: #selector(toggleLogin), keyEquivalent: "")
+        let login = menu.addItem(withTitle: L("Starta Lexi vid inloggning", "Open Lexi at login"), action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         loginMenuItem = login
         menu.addItem(withTitle: L("Visa loggen", "Show log"), action: #selector(openLog), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: L("Avinstallera SAI…", "Uninstall SAI…"), action: #selector(uninstall), keyEquivalent: "").target = self
-        menu.addItem(withTitle: L("Avsluta SAI", "Quit SAI"), action: #selector(quit), keyEquivalent: "q").target = self
+        menu.addItem(withTitle: L("Avinstallera Lexi…", "Uninstall Lexi…"), action: #selector(uninstall), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("Avsluta Lexi", "Quit Lexi"), action: #selector(quit), keyEquivalent: "q").target = self
         item.menu = menu
         statusItem = item
     }
@@ -296,7 +296,8 @@ struct StageView: View {
                     .foregroundStyle(.white.opacity(0.92))
                     .transition(.opacity)
             }
-            Text("Säg ”SAI” när du behöver mig  ·  Esc döljer  ·  säg ”SAI, hej då” för att avsluta")
+            Text(L("Nämn ”Lexi” var som helst i meningen  ·  Esc döljer  ·  ”Lexi, hej då” avslutar",
+                   "Mention ”Lexi” anywhere in a sentence  ·  Esc hides  ·  ”Lexi, goodbye” quits"))
                 .font(.system(size: 12, weight: .regular, design: .rounded))
                 .foregroundStyle(.white.opacity(0.28))
                 .padding(.top, 8)
@@ -485,7 +486,7 @@ final class OrbRenderer {
 
 // MARK: - App-ikonen
 
-/// SAI:s ikon: samma klot som animationen, i en mörk macOS-ruta. Ritas med `SAI --icon-png fil`.
+/// Lexi:s ikon: samma klot som animationen, i en mörk macOS-ruta. Ritas med `Lexi --icon-png fil`.
 struct IconView: View {
     let renderer: OrbRenderer
 

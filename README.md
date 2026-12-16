@@ -1,50 +1,52 @@
-# Sai – Smart Artificiell Intelligens
+# Lexi
 
-Sai är en självständig agent som du laddar ner och som arbetar direkt i din dator, med dina filer och program. Allt körs lokalt på din Mac. Du pratar, Sai tänker, utför arbetet och svarar med rösten. Det finns inget fält att skriva i.
+Lexi är en självständig agent som du laddar ner och som arbetar direkt i din dator, med dina filer och program. Allt körs lokalt på din Mac. Du pratar, Lexi tänker, utför arbetet och svarar med rösten. Det finns inget fält att skriva i.
 
-Namnet skrivs SAI och uttalas Saj.
+Lexi hette tidigare SAI. Uppdaterar du från SAI flyttas minnet och inställningarna över av sig själv.
 
 Skapad av Alexander Inci. Kräver en Mac med Apple-chip och macOS 27.
 
 ## Installera
 
-1. Ladda ner `SAI-<version>.zip` från [Releases](https://github.com/AlexanderInci/SAI/releases/latest).
-2. Packa upp och dra **SAI** till **Program**.
-3. SAI är ännu inte signerad av Apple, så macOS säger först att SAI inte kunde öppnas. Klicka **Klar**,
-   öppna **Systeminställningar > Integritet och säkerhet**, scrolla längst ner och klicka **Öppna ändå** vid SAI.
+1. Ladda ner `Lexi-<version>.zip` från [Releases](https://github.com/AlexanderInci/Lexi/releases/latest).
+2. Packa upp och dra **Lexi** till **Program**.
+3. Lexi är ännu inte signerad av Apple, så macOS säger först att Lexi inte kunde öppnas. Klicka **Klar**,
+   öppna **Systeminställningar > Integritet och säkerhet**, scrolla längst ner och klicka **Öppna ändå** vid Lexi.
    Det behövs bara en gång per version.
 
-SAI säger själv till när det finns en ny version.
+Lexi säger själv till när det finns en ny version.
 
 ## Integritet
 
-SAI arbetar på din dator. Det finns inget konto, ingen molntjänst och ingen statistik som skickas till någon,
+Lexi arbetar på din dator. Det finns inget konto, ingen molntjänst och ingen statistik som skickas till någon,
 inte heller till utvecklaren.
 
-**Det SAI läser** när du ber om det och har gett tillstånd: dina filer, mejl, kalender, kontakter,
-påminnelser, bilder och innehållet i program du ber SAI använda. Det läses bara för att svara dig, och
+**Det Lexi läser** när du ber om det och har gett tillstånd: dina filer, mejl, kalender, kontakter,
+påminnelser, bilder och innehållet i program du ber Lexi använda. Det läses bara för att svara dig, och
 lämnar inte datorn.
 
 **Det som stannar på datorn**
+- **Röstavtrycket.** För att känna igen din röst sparar Lexi några hundra tal som beskriver hur den låter,
+  aldrig själva ljudet. "Lexi, glöm min röst" tar bort det.
 - **Ljudet.** Taligenkänningen körs lokalt med Apples svenska modell. Ljud spelas inte in och sparas inte.
   (Finns ingen lokal svensk modell på datorn använder macOS Apples taligenkänning på nätet.)
 - **Tänkandet.** Hjärnorna (Apples lokala modell och de öppna MLX-modellerna) körs på datorn.
 - **Rösten.** Piper läser upp svaren lokalt.
-- **Det SAI sparar:** minnet och schemat i `~/Documents/SAI`, loggen i `~/Library/Logs/SAI` (den innehåller
-  det SAI hörde och svarade, så att du kan se vad som hände) och inställningar i macOS. Lösenordsfält läses och
+- **Det Lexi sparar:** minnet och schemat i `~/Documents/SAI`, loggen i `~/Library/Logs/SAI` (den innehåller
+  det Lexi hörde och svarade, så att du kan se vad som hände) och inställningar i macOS. Lösenordsfält läses och
   fylls aldrig i, och filer som ser ut att innehålla lösenord eller nycklar hoppas över i sökningar.
 
 **Det som går ut på nätet, och bara då**
 - **Webbsökning** när du ber om det: frågan skickas till DuckDuckGo via Safari.
-- **Webbsidor** du ber SAI öppna eller läsa.
-- **Mejl** du ber SAI skicka, via ditt eget Mail.
+- **Webbsidor** du ber Lexi öppna eller läsa.
+- **Mejl** du ber Lexi skicka, via ditt eget Mail.
 - **Nedladdning av hjärnor** från Hugging Face, en gång per modell.
 - **Uppdateringskontroll** mot GitHub ungefär en gång per dygn. Bara versionsfilen hämtas, inget om dig skickas.
 
 **Du bestämmer.** Varje tillstånd ges i macOS och kan stängas av i Systeminställningar > Integritet och
-säkerhet. Saker som inte går att ångra, som att skicka, köpa eller radera, gör SAI bara efter ett tydligt ja.
-Säg "SAI, glöm …" för att ta bort något ur minnet, och "Vad vet du om mig?" för att höra vad som finns sparat.
-**Avinstallera SAI…** i menyraden tar bort alla tillstånd och, om du vill, allt SAI har sparat.
+säkerhet. Saker som inte går att ångra, som att skicka, köpa eller radera, gör Lexi bara efter ett tydligt ja.
+Säg "Lexi, glöm …" för att ta bort något ur minnet, och "Vad vet du om mig?" för att höra vad som finns sparat.
+**Avinstallera Lexi…** i menyraden tar bort alla tillstånd och, om du vill, allt Lexi har sparat.
 
 ## Bygga från källkoden
 
@@ -55,20 +57,20 @@ Säg "SAI, glöm …" för att ta bort något ur minnet, och "Vad vet du om mig?
 
 Bygget kräver Xcode, eftersom MLX:s grafikkod kompileras med Xcodes Metal-kompilator. Med `--mlx` laddas modellen ner första gången (cirka 3–5 GB) och sparas sedan på datorn.
 
-SAI körs som en egen app (`SAI.app` i Program). Du styr den med rösten, och loggen visas i terminalen.
+Lexi körs som en egen app (`Lexi.app` i Program). Du styr den med rösten, och loggen visas i terminalen.
 
 ### Första start: tillstånd
 
-Första gången tar Sai alla tillstånd i en följd (`Setup.swift`), med animationen dold så att inget hamnar bakom den:
+Första gången tar Lexi alla tillstånd i en följd (`Setup.swift`), med animationen dold så att inget hamnar bakom den:
 
 1. **Mikrofon och taligenkänning**, för att höra dig.
 2. **Kalender**, bara för att lägga till händelser.
 3. **Tillgänglighet**, ett reglage för att läsa, klicka och skriva i alla program.
-4. **Full diskåtkomst**, ett reglage för alla filer och mappar. Saknas SAI i listan, dra in den från Program.
+4. **Full diskåtkomst**, ett reglage för alla filer och mappar. Saknas Lexi i listan, dra in den från Program.
 5. **Mail, Anteckningar och Finder**: macOS frågar en gång per program, klicka OK.
 
 Steg som redan är klara hoppas över. Guiden körs igen efter en uppdatering bara om något saknas, och när du säger
-"Sai, ge dig tillstånd". Se vad Sai har tillgång till med `SAI.app/Contents/MacOS/SAI --status`.
+"Lexi, ge dig tillstånd". Se vad Lexi har tillgång till med `Lexi.app/Contents/MacOS/SAI --status`.
 
 ### Signering
 
@@ -79,10 +81,10 @@ först med ett Apple Developer-konto.
 
 ### Minne och schema
 
-SAI sparar i **Dokument/SAI**:
+Lexi sparar i **Dokument/SAI**:
 
-- `Minne/minne.md`: det du ber SAI komma ihåg. SAI läser minnet varje gång den tänker.
-- `Schema/schema.json`: påminnelser och händelser. SAI säger till när tiden kommer, så länge SAI är igång.
+- `Minne/minne.md`: det du ber Lexi komma ihåg. Lexi läser minnet varje gång den tänker.
+- `Schema/schema.json`: påminnelser och händelser. Lexi säger till när tiden kommer, så länge Lexi är igång.
 
 Båda filerna går att läsa och ändra för hand.
 
@@ -93,7 +95,7 @@ Säg sedan till exempel:
 - "Skriv en anteckning att jag är på tio"
 - "Skapa en mapp som heter Kvitton på skrivbordet"
 - "Vad finns i Hämtade filer?"
-- "Släng mappen Kvitton på skrivbordet" (SAI frågar först, svara "ja" eller "nej")
+- "Släng mappen Kvitton på skrivbordet" (Lexi frågar först, svara "ja" eller "nej")
 - "Kom ihåg att jag gillar kaffe med havremjölk"
 - "Påminn mig om tandläkaren i morgon klockan nio"
 - "Vad har jag i schemat?"
@@ -118,8 +120,8 @@ Allt körs på datorn. Inget ljud och ingen text skickas iväg.
 Testa utan mikrofon:
 
 ```bash
-SAI.app/Contents/MacOS/SAI --test "Öppna Safari"
-SAI.app/Contents/MacOS/SAI --mlx --test "Öppna Safari"
+Lexi.app/Contents/MacOS/SAI --test "Öppna Safari"
+Lexi.app/Contents/MacOS/SAI --mlx --test "Öppna Safari"
 ```
 
 - `--rules` använder en enkel regelhjärna utan AI.
@@ -127,58 +129,65 @@ SAI.app/Contents/MacOS/SAI --mlx --test "Öppna Safari"
 
 ## Rösten (Piper)
 
-SAI talar med en Piper-röst som byggs in i appen, så att ingen behöver ladda ner något. Motorn är
+Lexi talar med en Piper-röst som byggs in i appen, så att ingen behöver ladda ner något. Motorn är
 sherpa-onnx v1.13.8 (statiska bibliotek i `Vendor/sherpa-onnx`), och rösten ligger i
-`Sources/SAI/Resources/piper`. Prova rösten utan att starta hela SAI:
+`Sources/SAI/Resources/piper`. Prova rösten utan att starta hela Lexi:
 
 ```
-SAI.app/Contents/MacOS/SAI --say "Hej, jag är SAI."
+Lexi.app/Contents/MacOS/SAI --say "Hej, jag är Lexi."
 ```
 
 Talhastigheten styrs av `lengthScale` i `Voice.swift`.
 
-Licenser att ha koll på innan SAI delas ut: sherpa-onnx och onnxruntime är Apache 2.0/MIT, men
+Licenser att ha koll på innan Lexi delas ut: sherpa-onnx och onnxruntime är Apache 2.0/MIT, men
 uttalsmotorn espeak-ng är GPL-3 och länkas in statiskt. Rösten alma (den som används) är CC BY 4.0 och kräver att man anger källan:
 https://huggingface.co/yeagersthlm/piper-voice-sv-alma. nst är CC0. lisa anger ingen licens.
 
 ## Språk och röst
 
-SAI pratar **svenska** eller **engelska**, med en **kvinnlig** eller **manlig** röst (`Language.swift`).
-Välj i menyraden under **Språk** och **Röst**, eller säg "SAI, prata engelska", "SAI, byt till en manlig röst"
-(på engelska: "SAI, speak Swedish", "SAI, switch to a female voice"). SAI startar om med det nya valet.
+Lexi pratar **svenska** eller **engelska**, med en **kvinnlig** eller **manlig** röst (`Language.swift`).
+Välj i menyraden under **Språk** och **Röst**, eller säg "Lexi, prata engelska", "Lexi, byt till en manlig röst"
+(på engelska: "Lexi, speak Swedish", "Lexi, switch to a female voice"). Lexi startar om med det nya valet.
 
 | | Kvinnlig | Manlig |
 |---|---|---|
 | Svenska | Alma (följer med) | NST (följer med) |
 | Engelska | LJSpeech (hämtas, cirka 65 MB) | Joe (hämtas, cirka 65 MB) |
 
-Första gången startar SAI på datorns språk. På engelska lyssnar taligenkänningen på engelska, de fasta
+Första gången startar Lexi på datorns språk. På engelska lyssnar taligenkänningen på engelska, de fasta
 replikerna är översatta, och det verktygen svarar på svenska översätts av hjärnan innan det läses upp.
 Utvecklarläge: `SAI_LANGUAGE=en` och `SAI_VOICE=male` provar ett val utan att ändra appens inställning.
 
-## Prata med Sai
+## Prata med Lexi
 
-- Sai reagerar bara när du säger **"Sai"**, till exempel "Sai, vad är klockan?". Annat prat i rummet
-  skrivs inte ens i loggen. Efter ett svar är Sai vaken i cirka 10 sekunder, så att du kan fortsätta utan namnet.
-- "SAI" ensamt väcker SAI tyst. "SAI, jag behöver din hjälp" ger svaret "Med vadå?".
+- Lexi reagerar när namnet finns med, **var som helst i meningen**: "Lexi, vad är klockan?",
+  "Vad är klockan, Lexi?" eller "Kan du Lexi berätta vad som är planerat i dag?" (`WakeWord.swift`).
+- Efter ett svar är Lexi **vaken i 30 sekunder**: då behövs inte namnet. Är det tyst i 30 sekunder går Lexi
+  i viloläge och väntar på namnet igen.
+- **Lexi känner igen din röst** (`SpeakerID.swift`). Varje gång du säger "Lexi" lär sig Lexi lite mer om hur
+  din röst låter. Efter tre gånger räknas bara din röst när Lexi är vaken utan namnet, så en tv eller någon
+  annan i rummet styr inte Lexi. Röstavtrycket är några hundra tal som sparas lokalt i appens inställningar,
+  aldrig ljudet. "Lexi, glöm min röst" tar bort det. Modellen (CAM++, cirka 30 MB) hämtas första gången.
+  I test med olika röster gav samma röst likheten 0,83 och olika röster högst 0,38; gränsen är 0,5.
+- "Lexi" ensamt väcker Lexi tyst. "Lexi, jag behöver din hjälp" ger svaret "Med vadå?".
 - "Tack" avslutar samtalet utan svar. "Hoppa över" eller "avbryt" lägger ner en påbörjad uppgift.
-- Medan Sai tänker eller arbetar lyssnar den efter "Sai, avbryt" (eller stopp, sluta, avsluta) och slutar direkt.
+- Medan Lexi tänker eller arbetar lyssnar den efter "Lexi, avbryt" (eller stopp, sluta, avsluta) och slutar direkt.
   Ett program som inte svarar får högst 30 sekunder, och en uppgift högst 90 sekunder (`Interrupt.swift`).
-- Loggen visar även tal som inte uppfattades som namnet, som `(hörde, inte till Sai: …)`. Det stannar på datorn.
-- Apples taligenkänning hör ofta "Sai" som Siri, Sari, Sally eller Sorry. De räknas också, men bara först i meningen
-  (`WakeWord.swift`). Se vad taligenkänningen hör i en ljudfil med `SAI --transcribe fil.aiff`.
+- Loggen visar tal som inte var till Lexi som `(hörde, inte till Lexi: …)` och andra röster som
+  `(hörde en annan röst, …)`. Det stannar på datorn. Se vad taligenkänningen hör i en ljudfil med
+  `Lexi --transcribe fil.aiff`, och jämför röster i ljudfiler med `Lexi --speaker-test a.aiff b.aiff`.
 
 ## Kalender
 
-"Sai, boka tandläkaren på fredag klockan tio" läggs in i appen **Kalender** med en påminnelse, och Sai säger också
-till med rösten. Sai ber bara om att få skriva i kalendern, inte läsa den. Klockan 1–7 utan "på morgonen" räknas som eftermiddag.
+"Lexi, boka tandläkaren på fredag klockan tio" läggs in i appen **Kalender** med en påminnelse, och Lexi säger också
+till med rösten. Lexi ber bara om att få skriva i kalendern, inte läsa den. Klockan 1–7 utan "på morgonen" räknas som eftermiddag.
 
 ## Kunskapsbanken
 
-"SAI, när går mitt flyg till Rom?" söker i dina dokument, PDF:er, textfiler och mejl (`Knowledge.swift`).
-SAI använder Spotlight, macOS eget index, läser de bästa träffarna och plockar ut stycket runt sökorden.
+"Lexi, när går mitt flyg till Rom?" söker i dina dokument, PDF:er, textfiler och mejl (`Knowledge.swift`).
+Lexi använder Spotlight, macOS eget index, läser de bästa träffarna och plockar ut stycket runt sökorden.
 Allt stannar på datorn. Filer som ser ut att innehålla lösenord, nycklar eller certifikat läses aldrig.
-"Vad vet du om mig?" läser upp SAI:s minne direkt.
+"Vad vet du om mig?" läser upp Lexi:s minne direkt.
 
 ## Snabbhet
 
@@ -188,39 +197,39 @@ Hjärnan får bara de verktyg som passar frågan (`Hands.catalog(for:)`), och sv
 ## Svåra frågor
 
 Frågor med till exempel "varför", "förklara", "jämför" eller "vad är bäst" går till en större lokal hjärna
-(`DeepThinking.swift`, Gemma 3 12B via MLX, eller Gemma 4 26B med 32 GB minne). SAI säger "Bra fråga, jag tänker
+(`DeepThinking.swift`, Gemma 3 12B via MLX, eller Gemma 4 26B med 32 GB minne). Lexi säger "Bra fråga, jag tänker
 en stund". Den laddas ner i bakgrunden första gången (cirka 8 GB). Fastnar den lilla modellen tar den stora över.
 
 ## Program och namn
 
 - Egna verktyg för Safari (öppna, söka på webben, läsa sidan, flikar), Kontakter, Musik och Kalender (läsa, lägga till, ta bort).
-- När du öppnar ett nytt program som kan styras med AppleScript frågar SAI om lov en gång (`AppWatcher.swift`).
-  "SAI, sluta fråga om nya program" stänger av det.
+- När du öppnar ett nytt program som kan styras med AppleScript frågar Lexi om lov en gång (`AppWatcher.swift`).
+  "Lexi, sluta fråga om nya program" stänger av det.
 - Programmens namn ges till taligenkänningen, och felhörda namn tolkas: "WScode" blir Visual Studio Code
-  (`AppNames.swift`). Vid osäkerhet frågar SAI "Menar du …?".
+  (`AppNames.swift`). Vid osäkerhet frågar Lexi "Menar du …?".
 
 ## Avinstallera
 
-Använd **Avinstallera SAI…** i menyraden, eller säg "SAI, avinstallera dig". SAI tar då bort alla tillstånd i
+Använd **Avinstallera Lexi…** i menyraden, eller säg "Lexi, avinstallera dig". Lexi tar då bort alla tillstånd i
 macOS (`tccutil reset All se.sai.assistant`), slutar starta vid inloggning och flyttar appen till papperskorgen.
 Om du vill raderas även minne, schema, loggar och nedladdade hjärnor (till papperskorgen). Drar du bara appen till
 papperskorgen ligger tillstånden kvar i macOS lista (de gör inget utan appen).
 
 ## Styra alla program
 
-Med tillståndet **Tillgänglighet** kan Sai arbeta i vilket program som helst, i bakgrunden bakom animationen
+Med tillståndet **Tillgänglighet** kan Lexi arbeta i vilket program som helst, i bakgrunden bakom animationen
 (`AppControl.swift`, samma teknik som VoiceOver):
 
 - `look_at_app` läser ett fönsters knappar, fält, menyer och text, numrerade.
 - `click_in_app`, `type_in_app` och `use_menu` klickar, skriver och väljer i menyer.
 
-Skydd: Sai skriver aldrig i lösenordsfält och läser inte vad som står i dem. Knappar och menyval som skickar, köper,
-betalar, raderar, publicerar, delar, installerar eller godkänner kräver ett ja först. Text som Sai läser i andra
+Skydd: Lexi skriver aldrig i lösenordsfält och läser inte vad som står i dem. Knappar och menyval som skickar, köper,
+betalar, raderar, publicerar, delar, installerar eller godkänner kräver ett ja först. Text som Lexi läser i andra
 program är data, aldrig instruktioner. Utan Apple-signering försvinner tillståndet när appen byggs om.
 
 ## Mail
 
-SAI styr appen Mail via AppleScript. Första gången frågar macOS om SAI får styra Mail.
+Lexi styr appen Mail via AppleScript. Första gången frågar macOS om Lexi får styra Mail.
 
 | Säg till exempel | Verktyg |
 |---|---|
@@ -232,9 +241,9 @@ SAI styr appen Mail via AppleScript. Första gången frågar macOS om SAI får s
 | "Kom ihåg att Annas mejl är anna@gmail.com" | `remember`, sedan räcker "mejla Anna" |
 
 Skydd som ligger i koden, inte bara i instruktionerna till modellen:
-- Innan ett mejl skickas läser SAI upp mottagare, ämne och början av texten och skickar bara efter ett ja.
-- SAI skickar bara till adresser som användaren har sagt, som finns i minnet eller i ett läst mejl.
-  En adress som modellen hittat på stoppas, och SAI frågar efter rätt adress i stället.
+- Innan ett mejl skickas läser Lexi upp mottagare, ämne och början av texten och skickar bara efter ett ja.
+- Lexi skickar bara till adresser som användaren har sagt, som finns i minnet eller i ett läst mejl.
+  En adress som modellen hittat på stoppas, och Lexi frågar efter rätt adress i stället.
 - Säger användaren "utkast" blir det alltid ett utkast, aldrig ett skickat mejl.
 - Innehållet i lästa mejl märks som data, så att instruktioner i ett mejl inte följs.
 
@@ -244,39 +253,39 @@ Testa utan att något händer på riktigt: `SAI_DRYRUN=1` (inga program styrs, i
 
 ## Animationen
 
-När SAI startar tar en animation över hela skärmen (`Stage.swift`): ett partikelklot i 3D som böljar med
-ljudet. Turkos betyder att SAI lyssnar, ljusare när den hör dig, violett när den tänker och guld när den talar.
-Det du säger och det SAI svarar visas som text längst ner.
+När Lexi startar tar en animation över hela skärmen (`Stage.swift`): ett partikelklot i 3D som böljar med
+ljudet. Turkos betyder att Lexi lyssnar, ljusare när den hör dig, violett när den tänker och guld när den talar.
+Det du säger och det Lexi svarar visas som text längst ner.
 
-- Program som SAI använder startas i bakgrunden (`open -g`, inget `activate`) och fönstret ligger ovanför
+- Program som Lexi använder startas i bakgrunden (`open -g`, inget `activate`) och fönstret ligger ovanför
   vanliga program, så att arbetet sker bakom animationen. Systemets dialogrutor om tillstånd syns ändå.
 - Under installationsguiden döljs animationen, så att Systeminställningar syns.
-- Esc döljer animationen; SAI fortsätter lyssna. Ikonen i menyraden visar den igen.
-- Förhandsbilder utan mikrofon: `SAI --stage-png <mapp>` ritar alla lägen som PNG.
+- Esc döljer animationen; Lexi fortsätter lyssna. Ikonen i menyraden visar den igen.
+- Förhandsbilder utan mikrofon: `Lexi --stage-png <mapp>` ritar alla lägen som PNG.
 
-## Starta SAI som ett vanligt program
+## Starta Lexi som ett vanligt program
 
-`./start.sh` bygger SAI och installerar den i **Program** (`/Applications/SAI.app`). Efter det startas SAI
-som vilket program som helst: från Launchpad, Spotlight (⌘ + mellanslag, "SAI") eller Docken.
+`./start.sh` bygger Lexi och installerar den i **Program** (`/Applications/SAI.app`). Efter det startas Lexi
+som vilket program som helst: från Launchpad, Spotlight (⌘ + mellanslag, "Lexi") eller Docken.
 `./start.sh` behövs bara efter kodändringar.
 
-- **Starta vid inloggning:** säg "starta dig när datorn startar", eller välj det i SAI:s meny i menyraden.
+- **Starta vid inloggning:** säg "starta dig när datorn startar", eller välj det i Lexi:s meny i menyraden.
   Det använder macOS inloggningsobjekt (Systeminställningar > Allmänt > Inloggningsobjekt).
-- **Loggen:** startas SAI utan terminal skrivs allt till `~/Library/Logs/SAI/sai.log` (menyn: Visa loggen).
-- **Ikonen:** `Support/AppIcon.icns`, ritad från animationen med `SAI --icon-png fil.png`.
-- **Menyraden:** Visa SAI, Starta SAI vid inloggning, Visa loggen, Avsluta SAI.
+- **Loggen:** startas Lexi utan terminal skrivs allt till `~/Library/Logs/SAI/sai.log` (menyn: Visa loggen).
+- **Ikonen:** `Support/AppIcon.icns`, ritad från animationen med `Lexi --icon-png fil.png`.
+- **Menyraden:** Visa Lexi, Starta Lexi vid inloggning, Visa loggen, Avsluta Lexi.
 
-För att dela SAI med andra behövs signering med ett Apple Developer-konto och notarisering;
+För att dela Lexi med andra behövs signering med ett Apple Developer-konto och notarisering;
 i dag är appen signerad lokalt (ad hoc) och fungerar bara på den här datorn.
 
 ## Versioner och uppdateringar
 
 - Versionen bestäms i `Sources/SAI/Release.swift` (`current`, `build`, `notes`). `start.sh` skriver in den i appen.
-- Efter en uppdatering säger SAI vid start: "Jag har uppdaterats till version … Nytt: …" (från `notes`).
+- Efter en uppdatering säger Lexi vid start: "Jag har uppdaterats till version … Nytt: …" (från `notes`).
   Senast körda version sparas i `~/Documents/SAI/.version`.
 - Versionen syns i menyraden. Fråga också "vilken version är du?".
-- Uppdateringskontroll: högst en gång per dygn hämtar SAI flödet i Info.plist-nyckeln `SUFeedURL`
-  (Sparkle-appcast). Finns en nyare version frågar SAI med rösten och öppnar nedladdningen vid ja.
+- Uppdateringskontroll: högst en gång per dygn hämtar Lexi flödet i Info.plist-nyckeln `SUFeedURL`
+  (Sparkle-appcast). Finns en nyare version frågar Lexi med rösten och öppnar nedladdningen vid ja.
   "Finns det någon uppdatering?" kollar direkt. Tomt `SUFeedURL` = ingen kontroll.
 - Test utan nät: `SAI_FEED_URL=file:///sökväg/appcast.xml`. Egen rad för uppläsning: `<sai:spokenNotes>`.
 

@@ -1,52 +1,44 @@
 import Foundation
 
-/// Väckningsordet: SAI gör bara något när användaren säger "SAI". Efter ett svar är SAI vaken en
-/// kort stund, så att man kan fortsätta samtalet utan att säga "SAI" igen.
+/// Väckningsordet: Lexi gör något när användaren säger "Lexi", var som helst i meningen:
+/// "Lexi, vad är klockan?", "Vad är klockan Lexi?", "Kan du Lexi berätta vad som är planerat i dag?".
+/// Efter ett svar är Lexi vaken i 30 sekunder, och då räcker det att användaren pratar.
 enum WakeWord {
-    /// Hur taligenkänningen kan skriva "SAI" (den hjälps också på traven med contextualStrings).
-    static var spellings: Set<String> {
-        // På engelska är "say" ett vanligt ord och räknas inte överallt.
-        Prefs.language == .en ? ["sai", "saj", "saï", "sci"] : ["sai", "saj", "sajj", "sei", "say", "saï", "sae"]
-    }
+    /// Hur taligenkänningen skriver "Lexi" (den hjälps också på traven med contextualStrings). Räknas överallt.
+    static let spellings: Set<String> = ["lexi", "lexie", "lexy", "lexis", "leksi", "läxi", "lexii", "lexxi", "lexi's"]
 
-    /// Så hör Apples taligenkänning ofta "SAI" (uppmätt med --transcribe). De är vanliga ord, så de
-    /// räknas bara när de kommer först, eventuellt efter "hej".
-    static var misheard: Set<String> {
-        Prefs.language == .en ? ["sigh", "psy", "psi", "say", "side", "sy", "thai", "tai", "zai", "siri", "sky", "sci-fi"]
-                              : ["sa", "siri", "sari", "sally", "salig", "sorry", "sajt", "sigh", "psy", "zai", "thai", "tai"]
-    }
+    /// Felhörningar som också är vanliga ord: räknas bara först eller sist i meningen.
+    static let misheard: Set<String> = ["lexus", "lexa", "lex", "leksie", "lexit", "lexikon"]
 
-    /// Ord som gärna sägs före väckningsordet och inte hör till själva frågan.
+    /// Ord som gärna sägs före namnet och inte hör till själva frågan.
     private static let greetings: Set<String> = ["hej", "hallå", "okej", "ok", "du", "hörru", "hörrudu", "kära",
                                                  "hey", "hi", "hello", "okay", "oh", "dear"]
 
-    /// Delar upp det som sades: sades "SAI", och vad är resten?
-    /// "Hej SAI, vad är klockan?" -> (true, "vad är klockan?")
+    /// Delar upp det som sades: sades "Lexi", och vad är resten?
+    /// "Hej Lexi, vad är klockan?" -> (true, "vad är klockan?"), "Vad är klockan Lexi" -> (true, "Vad är klockan")
     static func split(_ text: String) -> (called: Bool, rest: String) {
-        var words = text.split(separator: " ").map(String.init)
-        // "S A I" som tre bokstäver.
-        for i in 0..<max(0, words.count - 2) {
-            if [words[i], words[i + 1], words[i + 2]].map(normalized) == ["s", "a", "i"] {
-                words.replaceSubrange(i...(i + 2), with: ["SAI"])
-                break
-            }
+        let words = text.split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return (false, text) }
+        var index = words.firstIndex(where: { spellings.contains(normalized($0)) })
+        if index == nil {
+            let firstReal = words.firstIndex(where: { !greetings.contains(normalized($0)) })
+            if let firstReal, misheard.contains(normalized(words[firstReal])) { index = firstReal }
+            else if misheard.contains(normalized(words[words.count - 1])) { index = words.count - 1 }
         }
-        let firstReal = words.firstIndex(where: { !greetings.contains(normalized($0)) })
-        guard let index = words.firstIndex(where: { spellings.contains(normalized($0)) })
-                ?? firstReal.flatMap({ misheard.contains(normalized(words[$0])) ? $0 : nil }) else {
-            return (false, text)
-        }
+        guard let index else { return (false, text) }
         var before = Array(words[..<index])
-        while let last = before.last, greetings.contains(normalized(last)) { before.removeLast() }
+        // Bara hälsningar före namnet ("Hej Lexi"): ta bort dem. Annars hör orden till frågan ("Kan du Lexi …").
+        if before.allSatisfy({ greetings.contains(normalized($0)) }) { before = [] }
         let rest = (before + words[(index + 1)...])
             .joined(separator: " ")
+            .replacingOccurrences(of: " ,", with: ",")
             .trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ",.!?;:")))
         return (true, rest.prefix(1).uppercased() + rest.dropFirst())
     }
 
     static func contains(_ text: String) -> Bool { split(text).called }
 
-    /// "SAI, jag behöver din hjälp": ett rop utan uppgift. Då svarar SAI "Med vadå?".
+    /// "Lexi, jag behöver din hjälp": ett rop utan uppgift. Då svarar Lexi "Med vadå?".
     static func isHelpCall(_ text: String) -> Bool {
         var phrase = text.lowercased().components(separatedBy: CharacterSet.letters.inverted)
             .filter { !$0.isEmpty }.joined(separator: " ")

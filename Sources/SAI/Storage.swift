@@ -1,10 +1,32 @@
 import Foundation
 
-/// SAI:s egna mappar i Dokument/SAI, så att användaren själv kan se och ändra vad SAI sparar.
+/// Lexi:s egna mappar i Dokument/Lexi, så att användaren själv kan se och ändra vad Lexi sparar.
 enum SAIFolders {
+    private static let home = FileManager.default.homeDirectoryForCurrentUser
+
+    /// Appen hette förut SAI. Flyttar de gamla mapparna till de nya namnen, en gång.
+    /// Går flytten inte (t.ex. utan tillgång till Dokument) används den gamla mappen som förut.
+    static func migrateFromSAI() {
+        let fm = FileManager.default
+        for (old, new) in [("Documents/SAI", "Documents/Lexi"), ("Library/Logs/SAI", "Library/Logs/Lexi"),
+                           ("Library/Application Support/SAI", "Library/Application Support/Lexi")] {
+            let from = home.appendingPathComponent(old), to = home.appendingPathComponent(new)
+            if fm.fileExists(atPath: from.path), !fm.fileExists(atPath: to.path) {
+                try? fm.moveItem(at: from, to: to)
+            }
+        }
+        let oldLog = home.appendingPathComponent("Library/Logs/Lexi/sai.log")
+        let newLog = home.appendingPathComponent("Library/Logs/Lexi/lexi.log")
+        if fm.fileExists(atPath: oldLog.path), !fm.fileExists(atPath: newLog.path) { try? fm.moveItem(at: oldLog, to: newLog) }
+    }
+
     /// SAI_DRYRUN=1: testläge där inget sparas och inga program styrs.
     static let dryRun = ProcessInfo.processInfo.environment["SAI_DRYRUN"] != nil
-    static let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/SAI")
+    static let root: URL = {
+        let new = home.appendingPathComponent("Documents/Lexi"), old = home.appendingPathComponent("Documents/SAI")
+        let fm = FileManager.default
+        return !fm.fileExists(atPath: new.path) && fm.fileExists(atPath: old.path) ? old : new
+    }()
     static let memory = root.appendingPathComponent("Minne")
     static let schedule = root.appendingPathComponent("Schema")
     static let setupMarker = root.appendingPathComponent(".installation-klar")
@@ -22,7 +44,7 @@ enum SAIFolders {
     }
 }
 
-/// Minnet: saker användaren har bett SAI komma ihåg. Sparas som en läsbar textfil.
+/// Minnet: saker användaren har bett Lexi komma ihåg. Sparas som en läsbar textfil.
 enum Memory {
     static var file: URL { SAIFolders.memory.appendingPathComponent("minne.md") }
 
@@ -45,7 +67,7 @@ enum Memory {
             try handle.seekToEnd()
             try handle.write(contentsOf: Data(line.utf8))
         } else {
-            try ("# Det här minns SAI\n\n" + line).write(to: file, atomically: true, encoding: .utf8)
+            try ("# Det här minns Lexi\n\n" + line).write(to: file, atomically: true, encoding: .utf8)
         }
         return true
     }
@@ -105,7 +127,7 @@ enum Schedule {
         try encoder.encode(items.sorted { $0.time < $1.time }).write(to: file, options: .atomic)
     }
 
-    /// Lägger till i SAI:s schema. Samma sak vid samma tid läggs inte in två gånger.
+    /// Lägger till i Lexi:s schema. Samma sak vid samma tid läggs inte in två gånger.
     /// Returnerar true om den ännu inte finns i appen Kalender.
     @discardableResult
     static func add(time: Date, text: String) throws -> Bool {

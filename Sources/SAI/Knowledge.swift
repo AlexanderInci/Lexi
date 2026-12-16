@@ -4,8 +4,8 @@ import PDFKit
 
 /// Kunskapsbanken: hittar svar i användarens egna filer och mejl.
 ///
-/// SAI bygger inget eget index utan använder Spotlight, macOS index över innehållet i filer och mejl,
-/// som redan finns och hålls uppdaterat av systemet. SAI söker där på bråkdelen av en sekund,
+/// Lexi bygger inget eget index utan använder Spotlight, macOS index över innehållet i filer och mejl,
+/// som redan finns och hålls uppdaterat av systemet. Lexi söker där på bråkdelen av en sekund,
 /// läser de bästa träffarna och plockar ut stycket runt sökorden. Allt stannar på datorn.
 enum Knowledge {
     static var tool: Tool {
@@ -103,7 +103,7 @@ enum Knowledge {
             .prefix(200).map { $0 }
     }
 
-    /// Bort med programfiler, systemets egna filer och SAI:s eget bygge. Mejl ligger i Library/Mail och får vara med.
+    /// Bort med programfiler, systemets egna filer och Lexi:s eget bygge. Mejl ligger i Library/Mail och får vara med.
     private static func isUseful(_ path: String) -> Bool {
         let home = NSHomeDirectory()
         if path.hasPrefix(home + "/Library/") { return path.hasPrefix(home + "/Library/Mail/") && path.hasSuffix(".emlx") }

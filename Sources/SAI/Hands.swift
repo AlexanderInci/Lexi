@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-/// Ett verktyg som SAI kan använda på datorn.
+/// Ett verktyg som Lexi kan använda på datorn.
 struct Tool {
     let name: String
     let description: String
@@ -13,8 +13,8 @@ struct Tool {
     var speaksResult: Bool = false
     /// Egen fråga innan ett riskabelt verktyg körs, t.ex. vem ett mejl går till.
     var confirmation: (([String: String]) -> String)? = nil
-    /// Kontroll innan användaren tillfrågas, så att SAI inte frågar om något som ändå inte går.
-    /// Får även det som sagts och lästs i samtalet plus SAI:s minne, för att kunna kontrollera mot det.
+    /// Kontroll innan användaren tillfrågas, så att Lexi inte frågar om något som ändå inte går.
+    /// Får även det som sagts och lästs i samtalet plus Lexi:s minne, för att kunna kontrollera mot det.
     var precheck: ((_ args: [String: String], _ known: String) throws -> Void)? = nil
     /// För verktyg som bara ibland är riskabla, t.ex. ett klick på "Skicka" men inte på "Ny anteckning".
     var needsConfirmation: (([String: String]) -> Bool)? = nil
@@ -50,7 +50,7 @@ struct Hands {
                 }
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-                // -g: starta i bakgrunden, SAI:s animation ligger kvar framför.
+                // -g: starta i bakgrunden, Lexi:s animation ligger kvar framför.
                 process.arguments = ["-g", app.url.path]
                 try process.run()
                 process.waitUntilExit()
@@ -124,7 +124,7 @@ struct Hands {
                 return "Klart, jag skrev: \(text)."
             },
             Tool(name: "remember",
-                 description: "Sparar något i SAI:s minne. Använd BARA när användaren uttryckligen säger kom ihåg, spara eller glöm inte. Aldrig för hälsningar, frågor eller vanligt prat.",
+                 description: "Sparar något i Lexi:s minne. Använd BARA när användaren uttryckligen säger kom ihåg, spara eller glöm inte. Aldrig för hälsningar, frågor eller vanligt prat.",
                  arguments: #"{"fact": "det som ska kommas ihåg, som en kort mening om användaren, t.ex. Användaren gillar kaffe"}"#,
                  risky: false, speaksResult: true,
                  precheck: { args, known in
@@ -145,14 +145,14 @@ struct Hands {
                 return count == 0 ? "Jag hittade inget sådant minne." : "Jag har glömt det."
             },
             Tool(name: "add_schedule",
-                 description: "Lägger in en händelse eller påminnelse i appen Kalender, och SAI säger till när tiden kommer. Använd för möten, bokningar och påminn mig.",
+                 description: "Lägger in en händelse eller påminnelse i appen Kalender, och Lexi säger till när tiden kommer. Använd för möten, bokningar och påminn mig.",
                  arguments: #"{"time": "YYYY-MM-DD HH:mm, räknat från nuvarande tid", "text": "vad det gäller, kort, t.ex. Tandläkaren", "minutes": "hur länge, standard 60"}"#,
                  risky: false, speaksResult: true) { args in
                 let text = try Hands.require(args, "text")
                 guard let time = Schedule.parse(try Hands.require(args, "time")) else {
                     throw ToolError("Jag förstod inte tiden. Använd formatet år-månad-dag timme:minut.")
                 }
-                // SAI:s eget schema: för att kunna säga till med rösten när det är dags.
+                // Lexi:s eget schema: för att kunna säga till med rösten när det är dags.
                 let needsCalendar = try Schedule.add(time: time, text: text)
                 if !needsCalendar {
                     return "Det finns redan: \(text), \(Schedule.spoken(time)). Jag lade inte in det igen."
@@ -212,7 +212,7 @@ struct Hands {
                 formatter.dateFormat = "EEEE d MMMM, 'klockan' HH:mm"
                 return "Det är \(formatter.string(from: Date()))."
             },
-        ] + [Knowledge.tool] + CalendarAccess.tools + MacApps.tools + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool, AppWatcher.tool, Uninstall.tool] + Prefs.tools + Updater.tools
+        ] + [Knowledge.tool] + CalendarAccess.tools + MacApps.tools + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool, AppWatcher.tool, Uninstall.tool, SpeakerID.tool] + Prefs.tools + Updater.tools
     }
 
     func tool(named name: String) -> Tool? { tools.first { $0.name == name } }
@@ -258,6 +258,7 @@ struct Hands {
         (["avinstallera", "ta bort dig", "radera dig", "ta bort sai", "radera sai", "uninstall", "remove yourself"], ["uninstall_sai"]),
         (["språk", "engelska", "svenska", "english", "swedish", "language", "röst", "voice", "manlig", "kvinnlig",
           "mansröst", "kvinnoröst", "prata", "speak"], ["set_language", "set_voice"]),
+        (["min röst", "my voice"], ["forget_my_voice"]),
     ]
     /// Alltid med: billiga och ofta användbara.
     private static let base = ["current_time", "open_app", "search_knowledge", "remember"]
@@ -297,7 +298,7 @@ struct Hands {
         let collected = OutputBox()
         let reader = Thread { collected.set(output.fileHandleForReading.readDataToEndOfFile()) }
         reader.start()
-        // Ett program som inte svarar, eller en tillståndsfråga som ingen besvarar, får inte låsa SAI.
+        // Ett program som inte svarar, eller en tillståndsfråga som ingen besvarar, får inte låsa Lexi.
         let deadline = Date().addingTimeInterval(30)
         while process.isRunning {
             if Interrupt.requested || Date() > deadline {
@@ -314,7 +315,7 @@ struct Hands {
             let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             print("  [osascript] \(message.trimmingCharacters(in: .whitespacesAndNewlines))")
             if message.contains("-1743") || message.contains("Not authorized") {
-                throw ToolError("Jag har inte tillåtelse att styra det programmet. Säg SAI, ge dig tillstånd, så går vi igenom det.", asksUser: true)
+                throw ToolError("Jag har inte tillåtelse att styra det programmet. Säg Lexi, ge dig tillstånd, så går vi igenom det.", asksUser: true)
             }
             throw ToolError("Det gick inte att göra det i programmet.")
         }

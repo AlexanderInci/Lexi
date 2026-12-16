@@ -7,14 +7,14 @@ import Speech
 import Contacts
 import Photos
 
-/// Startguiden: SAI tar alla tillstånd i en följd, så att användaren gör det en gång och sedan är klar.
+/// Startguiden: Lexi tar alla tillstånd i en följd, så att användaren gör det en gång och sedan är klar.
 /// macOS kräver att användaren själv klickar för varje tillstånd. Det kan inget program hoppa över,
-/// men SAI öppnar rätt ställe, säger vad som ska göras och går vidare så fort det är klart.
+/// men Lexi öppnar rätt ställe, säger vad som ska göras och går vidare så fort det är klart.
 ///
 /// Guiden körs vid första start, med --setup, och efter en uppdatering om macOS har glömt något
 /// (det händer när appen inte är signerad med ett Apple Developer-konto).
 enum Setup {
-    /// Program som SAI styr med AppleScript. macOS frågar en gång per program.
+    /// Program som Lexi styr med AppleScript. macOS frågar en gång per program.
     static let scriptedApps: [(name: String, bundle: String, why: String)] = [
         ("Mail", "com.apple.mail", "läsa och skicka mejl"),
         ("Anteckningar", "com.apple.Notes", "skriva anteckningar"),
@@ -52,13 +52,13 @@ enum Setup {
         defer { StageController.setVisible(true) }
 
         if firstTime {
-            voice.say(L("Välkommen till SAI. För att kunna arbeta i alla dina program behöver jag full åtkomst till dem. Vi tar alla tillstånd nu i en följd, så behöver du aldrig göra det igen. Det tar ett par minuter.", "Welcome to SAI. To work in all your apps I need full access to them. We'll go through every permission now, in one go, so you never have to do it again. It takes a couple of minutes."))
+            voice.say(L("Välkommen till Lexi. För att kunna arbeta i alla dina program behöver jag full åtkomst till dem. Vi tar alla tillstånd nu i en följd, så behöver du aldrig göra det igen. Det tar ett par minuter.", "Welcome to Lexi. To work in all your apps I need full access to them. We'll go through every permission now, in one go, so you never have to do it again. It takes a couple of minutes."))
         } else {
             voice.say(L("macOS har glömt några av mina tillstånd. Vi tar dem nu, det går snabbt.", "macOS has forgotten some of my permissions. Let's set them again now, it's quick."))
         }
-        voice.say(L("När en fråga dyker upp klickar du Tillåt eller OK. När ett fönster öppnas slår du på reglaget för SAI.", "When a question pops up, click Allow or OK. When a window opens, turn on the switch for SAI."))
+        voice.say(L("När en fråga dyker upp klickar du Tillåt eller OK. När ett fönster öppnas slår du på reglaget för Lexi.", "When a question pops up, click Allow or OK. When a window opens, turn on the switch for Lexi."))
 
-        // 1. Mikrofon och taligenkänning: utan dem hör SAI ingenting.
+        // 1. Mikrofon och taligenkänning: utan dem hör Lexi ingenting.
         if todo.contains(.hearing) {
             if await Ears.requestAccess() {
                 voice.say(L("Bra, nu hör jag dig.", "Good, now I can hear you."))
@@ -68,19 +68,19 @@ enum Setup {
                 let speechOK = SFSpeechRecognizer.authorizationStatus() == .authorized
                 print("  (mikrofon: \(micOK ? "ja" : "nej"), taligenkänning: \(speechOK ? "ja" : "nej"))")
                 if !micOK {
-                    voice.say(L("Jag får inte använda mikrofonen. Slå på SAI under Mikrofon i fönstret jag öppnar.", "I'm not allowed to use the microphone. Turn on SAI under Microphone in the window I'm opening."))
+                    voice.say(L("Jag får inte använda mikrofonen. Slå på Lexi under Mikrofon i fönstret jag öppnar.", "I'm not allowed to use the microphone. Turn on Lexi under Microphone in the window I'm opening."))
                     open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
                     _ = await waitFor(seconds: 90) { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
                 }
                 if !speechOK {
-                    voice.say(L("Jag får inte använda taligenkänningen. Slå på SAI under Taligenkänning i fönstret jag öppnar.", "I'm not allowed to use speech recognition. Turn on SAI under Speech Recognition in the window I'm opening."))
+                    voice.say(L("Jag får inte använda taligenkänningen. Slå på Lexi under Taligenkänning i fönstret jag öppnar.", "I'm not allowed to use speech recognition. Turn on Lexi under Speech Recognition in the window I'm opening."))
                     open("x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition")
                     _ = await waitFor(seconds: 90) { SFSpeechRecognizer.authorizationStatus() == .authorized }
                 }
             }
         }
 
-        // 2. Mappen Dokument: där ligger SAI:s minne och schema.
+        // 2. Mappen Dokument: där ligger Lexi:s minne och schema.
         if todo.contains(.documents) {
             voice.say(L("Nu mappen Dokument, där jag sparar mitt minne om dig. Klicka Tillåt.", "Now the Documents folder, where I keep my memory of you. Click Allow."))
             _ = canReadDocuments()  // läsförsöket får macOS att fråga
@@ -110,7 +110,7 @@ enum Setup {
             voice.say(status == .authorized ? L("Bilderna är klara.", "Photos are done.") : L("Okej, då rör jag inte dina bilder.", "Okay, I won't touch your photos."))
         }
 
-        // 3. Kalender: full åtkomst, så att SAI kan läsa, lägga till och ta bort händelser.
+        // 3. Kalender: full åtkomst, så att Lexi kan läsa, lägga till och ta bort händelser.
         if todo.contains(.calendar) {
             voice.say(L("Nu kalendern, så att jag kan se dina möten och boka nya.", "Now the calendar, so I can see your meetings and book new ones."))
             let granted = await Task.detached { CalendarAccess.requestFullAccess() }.value
@@ -128,14 +128,14 @@ enum Setup {
 
         // 4. Full diskåtkomst: ett reglage för alla filer och systemmappar.
         if todo.contains(.files) {
-            voice.say(L("Nu full diskåtkomst. Det är också ett enda reglage, för alla dina filer och mappar. Om SAI inte finns i listan, dra in SAI från mappen Program som jag öppnar bredvid. Om macOS vill avsluta och öppna mig igen, säg ja till det, så fortsätter jag efteråt.", "Now Full Disk Access. It's also a single switch, for all your files and folders. If SAI isn't in the list, drag SAI in from the Applications folder I'm opening next to it. If macOS wants to quit and reopen me, say yes, and I'll carry on afterwards."))
+            voice.say(L("Nu full diskåtkomst. Det är också ett enda reglage, för alla dina filer och mappar. Om Lexi inte finns i listan, dra in Lexi från mappen Program som jag öppnar bredvid. Om macOS vill avsluta och öppna mig igen, säg ja till det, så fortsätter jag efteråt.", "Now Full Disk Access. It's also a single switch, for all your files and folders. If Lexi isn't in the list, drag Lexi in from the Applications folder I'm opening next to it. If macOS wants to quit and reopen me, say yes, and I'll carry on afterwards."))
             open("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
             await MainActor.run { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
             let granted = await waitFor(seconds: 180) { hasFullDiskAccess() }
             voice.say(granted ? L("Tack, nu kommer jag åt alla dina filer.", "Thanks, now I can reach all your files.") : L("Jag går vidare. Ibland gäller full diskåtkomst först när jag har startats om.", "I'll move on. Sometimes Full Disk Access only takes effect after I've restarted."))
         }
 
-        // 5. Program som SAI styr med AppleScript: macOS frågar en gång per program.
+        // 5. Program som Lexi styr med AppleScript: macOS frågar en gång per program.
         let apps = scriptedApps.filter { todo.contains(.script($0.bundle)) }
         if !apps.isEmpty {
             let names = apps.map(\.name)
@@ -153,10 +153,10 @@ enum Setup {
         let left = missing(includeScripts: true)
         if left.isEmpty {
             voice.say(firstTime
-                ? L("Klart, nu har jag allt jag behöver. Säg SAI när du behöver mig, till exempel: SAI, vad är klockan?", "Done, now I have everything I need. Say SAI when you need me, for example: SAI, what time is it?")
+                ? L("Klart, nu har jag allt jag behöver. Nämn mitt namn när du behöver mig, till exempel: Vad är klockan, Lexi?", "Done, now I have everything I need. Mention my name when you need me, for example: What time is it, Lexi?")
                 : L("Klart, nu har jag allt igen.", "Done, I have everything again."))
         } else {
-            voice.say(L("Klart. Det som saknas kan du slå på senare, eller säga SAI, ge dig tillstånd, så tar vi det igen.", "Done. You can turn on what's missing later, or say: SAI, grant permissions, and we'll do it again."))
+            voice.say(L("Klart. Det som saknas kan du slå på senare, eller säga Lexi, ge dig tillstånd, så tar vi det igen.", "Done. You can turn on what's missing later, or say: Lexi, grant permissions, and we'll do it again."))
         }
     }
 
@@ -193,7 +193,7 @@ enum Setup {
         return needs
     }
 
-    /// Minnet och schemat ligger i Dokument/SAI. macOS skyddar mappen Dokument separat.
+    /// Minnet och schemat ligger i Dokument/Lexi. macOS skyddar mappen Dokument separat.
     static func canReadDocuments() -> Bool {
         let documents = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents")
         return (try? FileManager.default.contentsOfDirectory(atPath: documents.path)) != nil
@@ -237,7 +237,7 @@ enum Setup {
 
     enum AutomationStatus { case granted, denied, notAsked, notRunning }
 
-    /// Kollar (och med ask: frågar) om SAI får styra ett program med AppleScript.
+    /// Kollar (och med ask: frågar) om Lexi får styra ett program med AppleScript.
     /// Blockerar medan macOS fråga visas, så anropa inte från huvudtråden med ask.
     static func automationStatus(bundle: String, ask: Bool = false) -> AutomationStatus {
         var target = AEAddressDesc()
@@ -281,10 +281,10 @@ enum Setup {
         if let url = URL(string: url) { NSWorkspace.shared.open(url) }
     }
 
-    /// Röstkommandot "SAI, ge dig tillstånd": kör guiden igen.
+    /// Röstkommandot "Lexi, ge dig tillstånd": kör guiden igen.
     static var tool: Tool {
         Tool(name: "grant_permissions",
-             description: "Går igenom SAI:s tillstånd i macOS (mikrofon, kalender, tillgänglighet, filer, Mail och andra program) och ber användaren slå på det som saknas. Använd när användaren vill ge tillstånd, eller när ett verktyg saknar behörighet.",
+             description: "Går igenom Lexi:s tillstånd i macOS (mikrofon, kalender, tillgänglighet, filer, Mail och andra program) och ber användaren slå på det som saknas. Använd när användaren vill ge tillstånd, eller när ett verktyg saknar behörighet.",
              arguments: "{}",
              risky: false, speaksResult: true) { _ in
             let todo = missing(includeScripts: true)

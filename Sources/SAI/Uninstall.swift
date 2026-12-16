@@ -2,20 +2,20 @@ import AppKit
 import Foundation
 import ServiceManagement
 
-/// Avinstallation: tar bort allt SAI har fått och lämnat efter sig, och sist appen själv.
+/// Avinstallation: tar bort allt Lexi har fått och lämnat efter sig, och sist appen själv.
 /// macOS säger inte till en app som dras till papperskorgen, så det här är sättet att städa ordentligt.
 /// Allt flyttas till papperskorgen, inget raderas för gott.
 enum Uninstall {
     /// Satt av röstkommandot; huvudslingan ställer frågorna när svaret är uppläst.
     nonisolated(unsafe) static var requested = false
 
-    /// Det som kan raderas om användaren vill: data som SAI har skapat.
+    /// Det som kan raderas om användaren vill: data som Lexi har skapat.
     static var dataItems: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
         var items = [
             SAIFolders.root,                                                     // minne och schema
-            home.appendingPathComponent("Library/Logs/SAI"),                     // loggar
-            home.appendingPathComponent("Library/Application Support/SAI"),      // hämtade röster
+            home.appendingPathComponent("Library/Logs/Lexi"),                     // loggar
+            home.appendingPathComponent("Library/Application Support/Lexi"),      // hämtade röster
         ]
         // De nedladdade hjärnorna (MLX-modeller).
         for model in [DeepThinking.modelID, MLXBrain.defaultModel] {
@@ -66,10 +66,10 @@ enum Uninstall {
         return "Jag har tagit bort \(list). Allt ligger i papperskorgen. Hej då!"
     }
 
-    /// Röstkommandot "SAI, avinstallera dig".
+    /// Röstkommandot "Lexi, avinstallera dig".
     static var tool: Tool {
         Tool(name: "uninstall_sai",
-             description: "Avinstallerar SAI: tar bort alla tillstånd i macOS, start vid inloggning och appen, och om användaren vill även SAI:s data. Använd bara när användaren uttryckligen ber om att avinstallera eller ta bort SAI.",
+             description: "Avinstallerar Lexi: tar bort alla tillstånd i macOS, start vid inloggning och appen, och om användaren vill även Lexi:s data. Använd bara när användaren uttryckligen ber om att avinstallera eller ta bort Lexi.",
              arguments: "{}",
              risky: false, speaksResult: true) { _ in
             requested = true
@@ -79,14 +79,14 @@ enum Uninstall {
 
     // MARK: - Från menyraden
 
-    /// "Avinstallera SAI…" i menyraden: en vanlig dialogruta med val för data.
+    /// "Avinstallera Lexi…" i menyraden: en vanlig dialogruta med val för data.
     @MainActor
     static func fromMenu() {
         StageController.setVisible(false)
         let alert = NSAlert()
-        alert.messageText = L("Avinstallera SAI?", "Uninstall SAI?")
-        alert.informativeText = L("SAI tar bort alla tillstånd den har fått i macOS (mikrofon, kalender, kontakter, Tillgänglighet, Full diskåtkomst, Automatisering), slutar starta vid inloggning och flyttar appen till papperskorgen.",
-                                  "SAI removes every permission it has in macOS (microphone, calendar, contacts, Accessibility, Full Disk Access, Automation), stops opening at login and moves the app to the Trash.")
+        alert.messageText = L("Avinstallera Lexi?", "Uninstall Lexi?")
+        alert.informativeText = L("Lexi tar bort alla tillstånd den har fått i macOS (mikrofon, kalender, kontakter, Tillgänglighet, Full diskåtkomst, Automatisering), slutar starta vid inloggning och flyttar appen till papperskorgen.",
+                                  "Lexi removes every permission it has in macOS (microphone, calendar, contacts, Accessibility, Full Disk Access, Automation), stops opening at login and moves the app to the Trash.")
         let checkbox = NSButton(checkboxWithTitle: L("Radera även minne, schema, loggar och nedladdade hjärnor", "Also delete memory, schedule, logs and downloaded brains"), target: nil, action: nil)
         checkbox.state = .off
         alert.accessoryView = checkbox
@@ -99,7 +99,7 @@ enum Uninstall {
             return
         }
         let message = perform(deleteData: checkbox.state == .on)
-        print("SAI: \(message)")
+        print("Lexi: \(message)")
         exit(0)
     }
 }

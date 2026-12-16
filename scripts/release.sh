@@ -1,14 +1,14 @@
 #!/bin/zsh
 # Gör en release av den version som står i Sources/SAI/Release.swift och lägger ut den på GitHub:
-# SAI-<version>.zip och appcast.xml (flödet som SAI läser för att hitta uppdateringar).
+# Lexi-<version>.zip och appcast.xml (flödet som Lexi läser för att hitta uppdateringar).
 #   scripts/release.sh            bygger och skapar filerna i .build/dist
 #   scripts/release.sh --publish  lägger dessutom ut dem som en GitHub-release (kräver gh)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-REPO=AlexanderInci/SAI
+REPO=AlexanderInci/Lexi
 VERSION=$(sed -n 's/.*static let current = "\(.*\)".*/\1/p' Sources/SAI/Release.swift)
 BUILD=$(sed -n 's/.*static let build = \([0-9]*\).*/\1/p' Sources/SAI/Release.swift)
-# Nyheterna för versionen: första raden i notes, den som SAI läser upp.
+# Nyheterna för versionen: första raden i notes, den som Lexi läser upp.
 NOTES=$(python3 -I - <<'PY'
 import re
 src = open("Sources/SAI/Release.swift", encoding="utf-8").read()
@@ -17,12 +17,12 @@ print(m.group(2) if m else "")
 PY
 )
 OUT=.build/dist
-ZIP=SAI-$VERSION.zip
+ZIP=Lexi-$VERSION.zip
 
 ./scripts/build.sh
 rm -rf $OUT && mkdir -p $OUT
-./scripts/package.sh $OUT/SAI.app
-ditto -c -k --keepParent $OUT/SAI.app $OUT/$ZIP
+./scripts/package.sh $OUT/Lexi.app
+ditto -c -k --keepParent $OUT/Lexi.app $OUT/$ZIP
 LENGTH=$(stat -f %z $OUT/$ZIP)
 DATE=$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")
 ESCAPED_NOTES=$(printf '%s' "$NOTES" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
@@ -31,10 +31,10 @@ cat > $OUT/appcast.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:sai="https://github.com/$REPO">
   <channel>
-    <title>SAI</title>
+    <title>Lexi</title>
     <link>https://github.com/$REPO</link>
     <item>
-      <title>SAI $VERSION</title>
+      <title>Lexi $VERSION</title>
       <pubDate>$DATE</pubDate>
       <sparkle:version>$BUILD</sparkle:version>
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
@@ -48,12 +48,12 @@ XML
 echo "Klart: $OUT/$ZIP ($((LENGTH / 1000000)) MB) och $OUT/appcast.xml"
 
 if [[ ${1:-} == --publish ]]; then
-    gh release create "v$VERSION" "$OUT/$ZIP" "$OUT/appcast.xml" -R $REPO --title "SAI $VERSION" --notes "$NOTES
+    gh release create "v$VERSION" "$OUT/$ZIP" "$OUT/appcast.xml" -R $REPO --title "Lexi $VERSION" --notes "$NOTES
 
-**Installera:** ladda ner $ZIP, packa upp och dra SAI till Program. SAI är ännu inte signerad av Apple,
-så macOS säger först att SAI inte kunde öppnas. Klicka **Klar**, öppna **Systeminställningar > Integritet och
-säkerhet**, scrolla längst ner och klicka **Öppna ändå** vid SAI.
+**Installera:** ladda ner $ZIP, packa upp och dra Lexi till Program. Lexi är ännu inte signerad av Apple,
+så macOS säger först att Lexi inte kunde öppnas. Klicka **Klar**, öppna **Systeminställningar > Integritet och
+säkerhet**, scrolla längst ner och klicka **Öppna ändå** vid Lexi. Har du gamla SAI.app i Program kan du lägga den i papperskorgen.
 
-**Avinstallera:** använd **Avinstallera SAI…** i menyraden (eller säg \"SAI, avinstallera dig\"), så tas alla
+**Avinstallera:** använd **Avinstallera Lexi…** i menyraden (eller säg \"Lexi, avinstallera dig\"), så tas alla
 tillstånd bort. Att bara dra appen till papperskorgen lämnar tillstånden kvar i macOS."
 fi

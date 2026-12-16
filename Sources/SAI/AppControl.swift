@@ -6,7 +6,7 @@ import Foundation
 /// läsa vad som finns i ett fönster, klicka på knappar, skriva i fält och välja i menyer.
 /// Programmen behöver inte ligga framför animationen: Tillgänglighet fungerar i bakgrunden.
 ///
-/// Skydd: SAI skriver aldrig i lösenordsfält, och knappar eller menyval som skickar, köper,
+/// Skydd: Lexi skriver aldrig i lösenordsfält, och knappar eller menyval som skickar, köper,
 /// raderar eller liknande kräver att användaren säger ja först.
 enum AppControl {
     /// En rad i senaste listan, så att hjärnan kan säga "klicka på nummer 3".
@@ -90,7 +90,7 @@ enum AppControl {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
             }
             // Läses upp direkt: det finns inget annat sätt, så hjärnan ska inte försöka igen.
-            throw ToolError("Jag har inte behörighet att styra program. Slå på reglaget för SAI under Tillgänglighet i fönstret jag öppnade, och be mig sedan igen. Du kan också säga SAI, ge dig tillstånd.", asksUser: true)
+            throw ToolError("Jag har inte behörighet att styra program. Slå på reglaget för Lexi under Tillgänglighet i fönstret jag öppnade, och be mig sedan igen. Du kan också säga Lexi, ge dig tillstånd.", asksUser: true)
         }
     }
 

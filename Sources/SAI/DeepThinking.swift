@@ -1,6 +1,6 @@
 import Foundation
 
-/// Den stora hjärnan: en större öppen modell (MLX) som SAI använder för svåra frågor.
+/// Den stora hjärnan: en större öppen modell (MLX) som Lexi använder för svåra frågor.
 /// Lätta frågor går som förut till den lilla, snabba modellen. Den stora laddas ner i bakgrunden
 /// första gången en svår fråga kommer, och ligger sedan kvar på datorn.
 enum DeepThinking {
@@ -19,7 +19,7 @@ enum DeepThinking {
     nonisolated(unsafe) private static var loaded: MLXBrain?
 
     nonisolated(unsafe) private static var announced = false
-    /// True första gången: då berättar SAI att den hämtar den stora hjärnan.
+    /// True första gången: då berättar Lexi att den hämtar den stora hjärnan.
     static func announceDownloadOnce() -> Bool {
         lock.lock(); defer { lock.unlock() }
         if announced { return false }
@@ -67,12 +67,12 @@ enum DeepThinking {
     private static let hardWords = [
         "varför", "förklara", "jämför", "skillnaden", "skillnad mellan", "räkna ut", "beräkna", "analysera",
         "vad är bäst", "vilken är bäst", "vilket är bäst", "för- och nackdelar", "fördelar", "nackdelar",
-        "hur fungerar", "hur funkar", "vad tycker du", "ska jag", "borde jag", "rekommendera", "planera",
+        "hur fungerar", "hur funkar", "vad tycker du", "ska jag", "borde jag", "rekommendera", "gör en plan", "planera en", "planera min",
         "sammanfatta", "strategi", "resonera", "hur kan jag", "vad händer om", "hjälp mig förstå", "tänk igenom",
-        "utvärdera", "argument", "hur mycket blir", "procent", "lös", "problem",
+        "utvärdera", "argument", "hur mycket blir", "procent", "lös problemet", "lösa problemet",
         "why", "explain", "compare", "difference between", "calculate", "analyze", "analyse", "what's best",
         "which is best", "pros and cons", "advantages", "disadvantages", "how does", "what do you think",
-        "should i", "recommend", "plan", "summarize", "strategy", "how can i", "what happens if", "help me understand",
+        "should i", "recommend", "make a plan", "summarize", "strategy", "how can i", "what happens if", "help me understand",
         "think through", "evaluate", "percent", "solve",
     ]
 

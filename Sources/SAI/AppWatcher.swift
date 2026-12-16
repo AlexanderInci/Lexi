@@ -1,9 +1,9 @@
 import AppKit
 import Foundation
 
-/// Nya program: när användaren öppnar ett program som går att styra med AppleScript och som SAI
-/// inte har frågat om förut, frågar SAI med rösten om den får styra det. Vid ja visar macOS sin ruta.
-/// SAI frågar en gång per program, och bara när den inte är mitt i något.
+/// Nya program: när användaren öppnar ett program som går att styra med AppleScript och som Lexi
+/// inte har frågat om förut, frågar Lexi med rösten om den får styra det. Vid ja visar macOS sin ruta.
+/// Lexi frågar en gång per program, och bara när den inte är mitt i något.
 enum AppWatcher {
     struct App: Equatable { let name: String; let bundle: String }
 
@@ -77,10 +77,10 @@ enum AppWatcher {
         return status
     }
 
-    /// "SAI, sluta fråga om nya program" / "fråga om nya program igen".
+    /// "Lexi, sluta fråga om nya program" / "fråga om nya program igen".
     static var tool: Tool {
         Tool(name: "new_app_questions",
-             description: "Slår på eller av att SAI frågar om lov att styra nya program som användaren öppnar.",
+             description: "Slår på eller av att Lexi frågar om lov att styra nya program som användaren öppnar.",
              arguments: #"{"on": "ja eller nej"}"#,
              risky: false, speaksResult: true) { args in
             let on = !["nej", "av", "false", "0", "no"].contains((args["on"] ?? "ja").lowercased())

@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 /// Språk och röst: svenska eller engelska, kvinnlig eller manlig röst.
-/// Valen sparas i inställningarna. När något ändras startar SAI om, så att taligenkänning,
+/// Valen sparas i inställningarna. När något ändras startar Lexi om, så att taligenkänning,
 /// röst och hjärna börjar om på det nya språket.
 enum Lang: String, CaseIterable {
     case sv, en
@@ -73,7 +73,7 @@ enum Prefs {
         return L("Okej, jag byter röst. Jag startar om nu.", "Okay, I'll change my voice. I'm restarting now.")
     }
 
-    /// Startar om appen. Utanför en app (utvecklarläge) avslutas bara SAI.
+    /// Startar om appen. Utanför en app (utvecklarläge) avslutas bara Lexi.
     static func restart() -> Never {
         let bundle = Bundle.main.bundleURL
         if bundle.pathExtension == "app" {
@@ -82,7 +82,7 @@ enum Prefs {
             relaunch.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", bundle.path]
             try? relaunch.run()
         } else {
-            print("(Starta SAI igen för att använda det nya valet.)")
+            print("(Starta Lexi igen för att använda det nya valet.)")
         }
         exit(0)
     }
@@ -92,7 +92,7 @@ enum Prefs {
     static var tools: [Tool] {
         [
             Tool(name: "set_language",
-                 description: "Byter språk som SAI lyssnar och pratar på. Bara svenska och engelska finns.",
+                 description: "Byter språk som Lexi lyssnar och pratar på. Bara svenska och engelska finns.",
                  arguments: #"{"language": "svenska eller engelska"}"#,
                  risky: false, speaksResult: true) { args in
                 let raw = (args["language"] ?? "").lowercased()
@@ -102,7 +102,7 @@ enum Prefs {
                 return change(language: lang)
             },
             Tool(name: "set_voice",
-                 description: "Byter SAI:s röst till en kvinnlig eller manlig röst.",
+                 description: "Byter Lexi:s röst till en kvinnlig eller manlig röst.",
                  arguments: #"{"voice": "kvinna eller man"}"#,
                  risky: false, speaksResult: true) { args in
                 let raw = (args["voice"] ?? "").lowercased()
@@ -135,7 +135,7 @@ enum PiperVoices {
 
     /// Hämtade röster ligger här.
     static var downloads: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/SAI/voices")
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Lexi/voices")
     }
 
     /// Mappen med modellen och dess tokens, eller nil om rösten inte finns på datorn.
@@ -211,12 +211,12 @@ enum PiperVoices {
         return result
     }
 
-    /// Hämtar den valda rösten i bakgrunden om den saknas (t.ex. när SAI startar på engelska första gången).
+    /// Hämtar den valda rösten i bakgrunden om den saknas (t.ex. när Lexi startar på engelska första gången).
     static func fetchCurrentInBackground() {
         let voice = current
         guard voice.remote != nil, !isAvailable(voice) else { return }
         Task.detached(priority: .utility) {
-            if download(voice) { print("(Rösten \(voice.id) är hämtad och används nästa gång SAI startar.)") }
+            if download(voice) { print("(Rösten \(voice.id) är hämtad och används nästa gång Lexi startar.)") }
         }
     }
 }

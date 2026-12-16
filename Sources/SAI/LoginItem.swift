@@ -1,6 +1,6 @@
 import ServiceManagement
 
-/// Starta SAI automatiskt när användaren loggar in, via macOS egen lista över inloggningsobjekt
+/// Starta Lexi automatiskt när användaren loggar in, via macOS egen lista över inloggningsobjekt
 /// (Systeminställningar > Allmänt > Inloggningsobjekt).
 enum LoginItem {
     static var isOn: Bool { SMAppService.mainApp.status == .enabled }
@@ -24,14 +24,14 @@ enum LoginItem {
         }
         if on && SMAppService.mainApp.status == .requiresApproval {
             SMAppService.openSystemSettingsLoginItems()
-            return "Nästan klart. Godkänn SAI under Inloggningsobjekt i Systeminställningar, som jag har öppnat."
+            return "Nästan klart. Godkänn Lexi under Inloggningsobjekt i Systeminställningar, som jag har öppnat."
         }
         return on ? "Klart. Jag startar nu automatiskt när du loggar in." : "Klart. Jag startar inte längre automatiskt."
     }
 
     static var tool: Tool {
         Tool(name: "start_at_login",
-             description: "Slår på eller av att SAI startar automatiskt när datorn startar eller användaren loggar in.",
+             description: "Slår på eller av att Lexi startar automatiskt när datorn startar eller användaren loggar in.",
              arguments: #"{"on": "ja eller nej"}"#,
              risky: false, speaksResult: true) { args in
             let value = (args["on"] ?? "ja").lowercased()
