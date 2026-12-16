@@ -1,0 +1,56 @@
+import Foundation
+
+/// SAI:s version och vad som är nytt. Den enda platsen där versionen bestäms:
+/// start.sh läser `current` och `build` härifrån och skriver in dem i appens Info.plist.
+///
+/// Ny version: höj `current` och `build`, och lägg till en rad överst i `notes`
+/// med en kort mening som SAI kan säga högt.
+enum Release {
+    static let current = "0.3"
+    static let build = 3
+
+    /// Nyheter per version, nyast först. Skrivs för att läsas upp.
+    static let notes: [(version: String, spoken: String)] = [
+        ("0.3", "Jag har fått rösten Alma, en animation som tar över skärmen, och jag kan skicka, skriva och läsa mejl. Jag sparar bara minnen när du ber om det, och du kan säga hoppa över för att avbryta."),
+        ("0.2", "Jag kan komma ihåg saker, påminna dig och ordna filer."),
+    ]
+
+    private static var file: URL { SAIFolders.root.appendingPathComponent(".version") }
+
+    /// Versionen som kördes förra gången, eller nil första gången.
+    static var lastRun: String? {
+        (try? String(contentsOf: file, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func markRun() {
+        try? SAIFolders.create()
+        try? current.write(to: file, atomically: true, encoding: .utf8)
+    }
+
+    /// Vad SAI ska säga om den har uppdaterats sedan förra starten, annars nil.
+    static func updateAnnouncement() -> String? {
+        // Installationer från före versionsfilen fanns (0.2) har ingen fil men har gått igenom guiden.
+        guard let previous = lastRun ?? (SAIFolders.setupDone ? "0.2" : nil),
+              isNewer(current, than: previous) else { return nil }
+        let news = notes.filter { isNewer($0.version, than: previous) && !isNewer($0.version, than: current) }
+            .map(\.spoken)
+        let intro = "Jag har uppdaterats till version \(spokenVersion(current))."
+        return news.isEmpty ? intro : intro + " Nytt: " + news.joined(separator: " ")
+    }
+
+    /// "0.3" -> "0 punkt 3", så att rösten inte läser det som ett datum eller decimaltal.
+    static func spokenVersion(_ version: String) -> String {
+        version.replacingOccurrences(of: ".", with: " punkt ")
+    }
+
+    /// Jämför versioner del för del: 0.10 är nyare än 0.9.
+    static func isNewer(_ a: String, than b: String) -> Bool {
+        let x = a.split(separator: ".").map { Int($0) ?? 0 }
+        let y = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(x.count, y.count) {
+            let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0
+            if p != q { return p > q }
+        }
+        return false
+    }
+}

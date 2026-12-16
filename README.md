@@ -1,1 +1,167 @@
-# SAI
+# SAI – Smart Artificiell Intelligens
+
+En röststyrd assistent som körs helt lokalt på din Mac. Du pratar, SAI tänker, utför arbetet på datorn och svarar med rösten. Det finns inget fält att skriva i.
+
+Skapad av Alexander Inci. Kräver en Mac med Apple-chip och macOS 27.
+
+## Installera
+
+1. Ladda ner `SAI-<version>.zip` från [Releases](https://github.com/AlexanderInci/SAI/releases/latest).
+2. Packa upp och dra **SAI** till **Program**.
+3. SAI är ännu inte signerad av Apple: första gången högerklickar du på SAI och väljer **Öppna**.
+
+SAI säger själv till när det finns en ny version.
+
+## Bygga från källkoden
+
+```bash
+./start.sh          # Apples lokala modell
+./start.sh --mlx    # öppen modell via MLX (Gemma 4 E4B), som kan tränas
+```
+
+Bygget kräver Xcode, eftersom MLX:s grafikkod kompileras med Xcodes Metal-kompilator. Med `--mlx` laddas modellen ner första gången (cirka 3–5 GB) och sparas sedan på datorn.
+
+SAI körs som en egen app (`SAI.app` i Program). Du styr den med rösten, och loggen visas i terminalen.
+
+### Första start: tillstånd
+
+Första gången guidar SAI dig med rösten genom tillstånden och öppnar rätt inställning för varje:
+
+1. **Mikrofon och taligenkänning**, för att höra dig.
+2. **Tillgänglighet**, för att skriva och klicka i dina program.
+3. **Full diskåtkomst**, för att hitta och ordna alla filer. Finns SAI inte i listan, klicka på plus och välj `SAI.app` i mappen SAI.
+4. **Automation**, för att styra Finder och Anteckningar.
+
+macOS kräver att du själv klickar för varje tillstånd. Det kan inget program hoppa över. Kör guiden igen med `./start.sh --setup`, och se vad SAI har tillgång till med `SAI.app/Contents/MacOS/SAI --status`.
+
+### Minne och schema
+
+SAI sparar i **Dokument/SAI**:
+
+- `Minne/minne.md`: det du ber SAI komma ihåg. SAI läser minnet varje gång den tänker.
+- `Schema/schema.json`: påminnelser och händelser. SAI säger till när tiden kommer, så länge SAI är igång.
+
+Båda filerna går att läsa och ändra för hand.
+
+Säg sedan till exempel:
+
+- "Vad är klockan?"
+- "Öppna Kalkylatorn"
+- "Skriv en anteckning att jag är på tio"
+- "Skapa en mapp som heter Kvitton på skrivbordet"
+- "Vad finns i Hämtade filer?"
+- "Släng mappen Kvitton på skrivbordet" (SAI frågar först, svara "ja" eller "nej")
+- "Kom ihåg att jag gillar kaffe med havremjölk"
+- "Påminn mig om tandläkaren i morgon klockan nio"
+- "Vad har jag i schemat?"
+- "Hitta filen rapport"
+- "Skriv hej, vi ses i morgon" (skriver i det program som är aktivt)
+- "Hej då" avslutar
+
+## Delarna
+
+| Del | Fil | Nu | Senare |
+|---|---|---|---|
+| Öron | `Ears.swift` | macOS taligenkänning, lokalt | Whisper inbyggt |
+| Hjärna | `Brain.swift`, `MLXBrain.swift` | Apples lokala modell eller en öppen modell via MLX | LoRA-träning på användarens rättelser |
+| Agent | `Agent.swift` | Väljer verktyg i flera steg, frågar före riskabla saker | Minne och inlärning |
+| Händer | `Hands.swift` | Program, anteckningar, filer i hela hemmappen, sök, skriva text, minne, schema, papperskorg, klocka | Fler verktyg |
+| Röst | `Voice.swift` | Piper (sv_SE-alma, kvinnlig) inbyggd via sherpa-onnx, systemröst som reserv | Egen tränad röst |
+
+Allt körs på datorn. Inget ljud och ingen text skickas iväg.
+
+## Utvecklarläge
+
+Testa utan mikrofon:
+
+```bash
+SAI.app/Contents/MacOS/SAI --test "Öppna Safari"
+SAI.app/Contents/MacOS/SAI --mlx --test "Öppna Safari"
+```
+
+- `--rules` använder en enkel regelhjärna utan AI.
+- `--yes` svarar ja automatiskt på bekräftelser.
+
+## Rösten (Piper)
+
+SAI talar med en Piper-röst som byggs in i appen, så att ingen behöver ladda ner något. Motorn är
+sherpa-onnx v1.13.8 (statiska bibliotek i `Vendor/sherpa-onnx`), och rösten ligger i
+`Sources/SAI/Resources/piper`. Prova rösten utan att starta hela SAI:
+
+```
+SAI.app/Contents/MacOS/SAI --say "Hej, jag är SAI."
+```
+
+Byt röst genom att ersätta `Sources/SAI/Resources/piper` med en annan mapp från `Vendor/voices`
+(`sv_SE-alma` och `sv_SE-lisa` är kvinnliga, `sv_SE-nst` är manlig) och bygga om. Talhastigheten styrs av `lengthScale` i `Voice.swift`.
+
+Licenser att ha koll på innan SAI delas ut: sherpa-onnx och onnxruntime är Apache 2.0/MIT, men
+uttalsmotorn espeak-ng är GPL-3 och länkas in statiskt. Rösten alma (den som används) är CC BY 4.0 och kräver att man anger källan:
+https://huggingface.co/yeagersthlm/piper-voice-sv-alma. nst är CC0. lisa anger ingen licens.
+
+## Mail
+
+SAI styr appen Mail via AppleScript. Första gången frågar macOS om SAI får styra Mail.
+
+| Säg till exempel | Verktyg |
+|---|---|
+| "Skicka ett mejl till anna snabel-a gmail punkt com och säg att mötet flyttas" | `send_email` (frågar alltid först) |
+| "Skriv ett utkast till … om …" | `draft_email` (öppnas i Mail, skickas inte) |
+| "Har jag några olästa mejl?" | `list_emails` |
+| "Sök efter mejl från Klarna" | `search_email` |
+| "Vad står det i senaste mejlet från banken?" | `read_email` |
+| "Kom ihåg att Annas mejl är anna@gmail.com" | `remember`, sedan räcker "mejla Anna" |
+
+Skydd som ligger i koden, inte bara i instruktionerna till modellen:
+- Innan ett mejl skickas läser SAI upp mottagare, ämne och början av texten och skickar bara efter ett ja.
+- SAI skickar bara till adresser som användaren har sagt, som finns i minnet eller i ett läst mejl.
+  En adress som modellen hittat på stoppas, och SAI frågar efter rätt adress i stället.
+- Säger användaren "utkast" blir det alltid ett utkast, aldrig ett skickat mejl.
+- Innehållet i lästa mejl märks som data, så att instruktioner i ett mejl inte följs.
+
+Testa utan att något händer på riktigt: `SAI_DRYRUN=1` (inga program styrs, inget sparas) och
+`SAI_DEBUG=1` (visar hjärnans råa svar), till exempel
+`SAI_DRYRUN=1 SAI_DEBUG=1 .build/xcode/Build/Products/Release/SAI --test "Har jag några olästa mejl?"`.
+
+## Animationen
+
+När SAI startar tar en animation över hela skärmen (`Stage.swift`): ett partikelklot i 3D som böljar med
+ljudet. Turkos betyder att SAI lyssnar, ljusare när den hör dig, violett när den tänker och guld när den talar.
+Det du säger och det SAI svarar visas som text längst ner.
+
+- Program som SAI använder startas i bakgrunden (`open -g`, inget `activate`) och fönstret ligger ovanför
+  vanliga program, så att arbetet sker bakom animationen. Systemets dialogrutor om tillstånd syns ändå.
+- Under installationsguiden döljs animationen, så att Systeminställningar syns.
+- Esc döljer animationen; SAI fortsätter lyssna. Ikonen i menyraden visar den igen.
+- Förhandsbilder utan mikrofon: `SAI --stage-png <mapp>` ritar alla lägen som PNG.
+
+## Starta SAI som ett vanligt program
+
+`./start.sh` bygger SAI och installerar den i **Program** (`/Applications/SAI.app`). Efter det startas SAI
+som vilket program som helst: från Launchpad, Spotlight (⌘ + mellanslag, "SAI") eller Docken.
+`./start.sh` behövs bara efter kodändringar.
+
+- **Starta vid inloggning:** säg "starta dig när datorn startar", eller välj det i SAI:s meny i menyraden.
+  Det använder macOS inloggningsobjekt (Systeminställningar > Allmänt > Inloggningsobjekt).
+- **Loggen:** startas SAI utan terminal skrivs allt till `~/Library/Logs/SAI/sai.log` (menyn: Visa loggen).
+- **Ikonen:** `Support/AppIcon.icns`, ritad från animationen med `SAI --icon-png fil.png`.
+- **Menyraden:** Visa SAI, Starta SAI vid inloggning, Visa loggen, Avsluta SAI.
+
+För att dela SAI med andra behövs signering med ett Apple Developer-konto och notarisering;
+i dag är appen signerad lokalt (ad hoc) och fungerar bara på den här datorn.
+
+## Versioner och uppdateringar
+
+- Versionen bestäms i `Sources/SAI/Release.swift` (`current`, `build`, `notes`). `start.sh` skriver in den i appen.
+- Efter en uppdatering säger SAI vid start: "Jag har uppdaterats till version … Nytt: …" (från `notes`).
+  Senast körda version sparas i `~/Documents/SAI/.version`.
+- Versionen syns i menyraden. Fråga också "vilken version är du?".
+- Uppdateringskontroll: högst en gång per dygn hämtar SAI flödet i Info.plist-nyckeln `SUFeedURL`
+  (Sparkle-appcast). Finns en nyare version frågar SAI med rösten och öppnar nedladdningen vid ja.
+  "Finns det någon uppdatering?" kollar direkt. Tomt `SUFeedURL` = ingen kontroll.
+- Test utan nät: `SAI_FEED_URL=file:///sökväg/appcast.xml`. Egen rad för uppläsning: `<sai:spokenNotes>`.
+
+## Licens
+
+GPL-3.0, se `LICENSE`. Komponenter från andra och deras licenser: se `THIRD_PARTY.md`.
+Ny release: höj versionen i `Sources/SAI/Release.swift` och kör `scripts/release.sh --publish`.

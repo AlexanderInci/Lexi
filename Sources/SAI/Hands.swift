@@ -1,0 +1,364 @@
+import AppKit
+import ApplicationServices
+import Foundation
+
+/// Ett verktyg som SAI kan använda på datorn.
+struct Tool {
+    let name: String
+    let description: String
+    let arguments: String
+    /// Riskabla verktyg kräver att användaren säger ja innan de körs.
+    let risky: Bool
+    /// Om true läses verktygets resultat upp direkt, utan en extra runda i hjärnan.
+    var speaksResult: Bool = false
+    /// Egen fråga innan ett riskabelt verktyg körs, t.ex. vem ett mejl går till.
+    var confirmation: (([String: String]) -> String)? = nil
+    /// Kontroll innan användaren tillfrågas, så att SAI inte frågar om något som ändå inte går.
+    /// Får även det som sagts och lästs i samtalet plus SAI:s minne, för att kunna kontrollera mot det.
+    var precheck: ((_ args: [String: String], _ known: String) throws -> Void)? = nil
+    let run: ([String: String]) throws -> String
+}
+
+struct ToolError: LocalizedError {
+    let message: String
+    /// Om true läses felet upp direkt som en fråga till användaren, utan en ny runda i hjärnan.
+    var asksUser = false
+    init(_ message: String, asksUser: Bool = false) { self.message = message; self.asksUser = asksUser }
+    var errorDescription: String? { message }
+}
+
+/// Händerna: verktygen som utför arbete direkt på datorn. Allt är inbyggt, inga externa servrar.
+struct Hands {
+    let tools: [Tool]
+
+    init() {
+        tools = [
+            Tool(name: "open_app",
+                 description: "Startar ett program på datorn i bakgrunden.",
+                 arguments: #"{"name": "programmets namn, t.ex. Safari"}"#,
+                 risky: false, speaksResult: true) { args in
+                let spoken = try Hands.require(args, "name")
+                guard let app = Hands.findApp(spoken) else { throw ToolError("Hittade inget program som heter \(spoken).") }
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                // -g: starta i bakgrunden, SAI:s animation ligger kvar framför.
+                process.arguments = ["-g", app.url.path]
+                try process.run()
+                process.waitUntilExit()
+                guard process.terminationStatus == 0 else { throw ToolError("Kunde inte öppna \(app.name).") }
+                let name = app.name
+                return "Öppnade \(name)."
+            },
+            Tool(name: "create_folder",
+                 description: "Skapar en ny mapp.",
+                 arguments: #"{"name": "mappens namn", "location": "Skrivbordet, Dokument eller Hämtade filer"}"#,
+                 risky: false, speaksResult: true) { args in
+                let name = try Hands.safeName(Hands.require(args, "name"))
+                let folder = try Hands.location(args["location"]).appendingPathComponent(name)
+                if FileManager.default.fileExists(atPath: folder.path) { return "Mappen \(name) finns redan." }
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+                let place = Hands.spokenLocation(folder.deletingLastPathComponent())
+                return "Skapade mappen \(name) \(place == "Skrivbordet" ? "på skrivbordet" : "i \(place)")."
+            },
+            Tool(name: "list_folder",
+                 description: "Visar vad som finns i en mapp.",
+                 arguments: #"{"location": "Skrivbordet, Dokument eller Hämtade filer"}"#,
+                 risky: false) { args in
+                let folder = try Hands.location(args["location"])
+                let items = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                    .filter { !$0.hasPrefix(".") }.sorted()
+                    .map { name -> String in
+                        var isFolder: ObjCBool = false
+                        FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path, isDirectory: &isFolder)
+                        return isFolder.boolValue ? "\(name) (mapp)" : "\(name) (fil)"
+                    }
+                if items.isEmpty { return "Mappen är tom." }
+                let shown = items.prefix(15).joined(separator: ", ")
+                return items.count > 15 ? "\(items.count) saker, bland annat: \(shown)." : "Innehåll: \(shown)."
+            },
+            Tool(name: "move_to_trash",
+                 description: "Flyttar en fil eller mapp till papperskorgen.",
+                 arguments: #"{"name": "filens eller mappens namn", "location": "Skrivbordet, Dokument eller Hämtade filer"}"#,
+                 risky: true, speaksResult: true) { args in
+                let name = try Hands.safeName(Hands.require(args, "name"))
+                let item = try Hands.location(args["location"]).appendingPathComponent(name)
+                guard FileManager.default.fileExists(atPath: item.path) else { throw ToolError("Hittade inte \(name).") }
+                try FileManager.default.trashItem(at: item, resultingItemURL: nil)
+                return "Flyttade \(name) till papperskorgen."
+            },
+            Tool(name: "create_note",
+                 description: "Skriver en ny anteckning i appen Anteckningar. Använd när användaren vill anteckna eller skriva ner något.",
+                 arguments: #"{"text": "texten som ska stå i anteckningen"}"#,
+                 risky: false, speaksResult: true) { args in
+                let text = try Hands.require(args, "text")
+                // Texten skickas som argument, inte inbakad i skriptet, så den kan inte tolkas som kod.
+                let script = """
+                on run argv
+                    tell application "Notes"
+                        make new note with properties {body:item 1 of argv}
+                    end tell
+                end run
+                """
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                process.arguments = ["-e", script, text]
+                let errors = Pipe()
+                process.standardError = errors
+                process.standardOutput = FileHandle.nullDevice
+                try process.run()
+                process.waitUntilExit()
+                guard process.terminationStatus == 0 else {
+                    let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                    print("  [create_note] osascript: \(message)")
+                    throw ToolError("Jag fick inte skriva i Anteckningar. Kontrollera att jag har tillåtelse att styra appen.")
+                }
+                return "Klart, jag skrev: \(text)."
+            },
+            Tool(name: "remember",
+                 description: "Sparar något i SAI:s minne. Använd BARA när användaren uttryckligen säger kom ihåg, spara eller glöm inte. Aldrig för hälsningar, frågor eller vanligt prat.",
+                 arguments: #"{"fact": "det som ska kommas ihåg, som en kort mening om användaren, t.ex. Användaren gillar kaffe"}"#,
+                 risky: false, speaksResult: true,
+                 precheck: { args, known in
+                     // Spara aldrig en mejladress som hjärnan har hittat på.
+                     let fact = args["fact"] ?? ""
+                     let pattern = #"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#
+                     let found = fact.ranges(of: try Regex(pattern)).map { String(fact[$0]) }
+                     try MailTools.checkKnown(found, known: known)
+                 }) { args in
+                let fact = try Hands.require(args, "fact")
+                return try Memory.add(fact) ? "Jag kommer ihåg det." : "Det kommer jag redan ihåg."
+            },
+            Tool(name: "forget",
+                 description: "Tar bort minnen som innehåller ett visst ord eller en fras.",
+                 arguments: #"{"phrase": "ord eller fras som minnet innehåller"}"#,
+                 risky: true, speaksResult: true) { args in
+                let count = try Memory.forget(Hands.require(args, "phrase"))
+                return count == 0 ? "Jag hittade inget sådant minne." : "Jag har glömt det."
+            },
+            Tool(name: "add_schedule",
+                 description: "Lägger till en händelse eller påminnelse i schemat. SAI säger till när tiden kommer.",
+                 arguments: #"{"time": "YYYY-MM-DD HH:mm, räknat från nuvarande tid", "text": "vad det gäller"}"#,
+                 risky: false, speaksResult: true) { args in
+                let text = try Hands.require(args, "text")
+                guard let time = Schedule.parse(try Hands.require(args, "time")) else {
+                    throw ToolError("Jag förstod inte tiden. Använd formatet år-månad-dag timme:minut.")
+                }
+                try Schedule.add(time: time, text: text)
+                return "Inlagt: \(text), \(Schedule.spoken(time))."
+            },
+            Tool(name: "list_schedule",
+                 description: "Berättar vad som finns i schemat framöver.",
+                 arguments: "{}",
+                 risky: false) { _ in
+                let items = Schedule.upcoming()
+                if items.isEmpty { return "Schemat är tomt." }
+                return items.map { "\(Schedule.spoken($0.time)): \($0.text)" }.joined(separator: ". ")
+            },
+            Tool(name: "find_file",
+                 description: "Söker efter filer och mappar på hela datorn med namn.",
+                 arguments: #"{"name": "hela eller delar av namnet"}"#,
+                 risky: false) { args in
+                let name = try Hands.require(args, "name")
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind")
+                process.arguments = ["-onlyin", NSHomeDirectory(), "-name", name]
+                let output = Pipe()
+                process.standardOutput = output
+                process.standardError = FileHandle.nullDevice
+                try process.run()
+                let data = output.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                let hits = String(decoding: data, as: UTF8.self).split(separator: "\n")
+                    .map(String.init).filter { !$0.contains("/Library/") && !$0.contains("/.") }
+                if hits.isEmpty { return "Hittade inget som heter \(name)." }
+                let home = NSHomeDirectory()
+                let shown = hits.prefix(8).map { $0.replacingOccurrences(of: home, with: "~") }
+                return "Hittade \(hits.count) träffar: " + shown.joined(separator: ", ")
+            },
+            Tool(name: "open_file",
+                 description: "Öppnar en fil eller mapp med sökväg, t.ex. från find_file.",
+                 arguments: #"{"path": "sökväg, t.ex. ~/Documents/rapport.pdf"}"#,
+                 risky: false, speaksResult: true) { args in
+                let path = try Hands.resolvePath(Hands.require(args, "path"))
+                guard FileManager.default.fileExists(atPath: path.path) else { throw ToolError("Filen finns inte.") }
+                // Öppna i bakgrunden, så att animationen ligger kvar framför.
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                process.arguments = ["-g", path.path]
+                try process.run()
+                process.waitUntilExit()
+                return "Öppnade \(path.lastPathComponent)."
+            },
+            Tool(name: "type_text",
+                 description: "Skriver text i det program som är aktivt just nu, som om användaren skrev på tangentbordet.",
+                 arguments: #"{"text": "texten som ska skrivas"}"#,
+                 risky: false, speaksResult: true) { args in
+                let text = try Hands.require(args, "text")
+                guard AXIsProcessTrusted() else {
+                    throw ToolError("Jag har inte tillgänglighetsbehörighet, så jag kan inte skriva i andra program.")
+                }
+                Hands.type(text)
+                return "Klart, jag skrev det."
+            },
+            Tool(name: "current_time",
+                 description: "Berättar vad klockan är och vilket datum det är.",
+                 arguments: "{}",
+                 risky: false, speaksResult: true) { _ in
+                let formatter = DateFormatter()
+                formatter.locale = Locale(identifier: "sv_SE")
+                formatter.dateFormat = "EEEE d MMMM, 'klockan' HH:mm"
+                return "Det är \(formatter.string(from: Date()))."
+            },
+        ] + MailTools.tools + [LoginItem.tool] + Updater.tools
+    }
+
+    func tool(named name: String) -> Tool? { tools.first { $0.name == name } }
+
+    /// Beskrivning av verktygen som hjärnan får läsa.
+    var catalog: String {
+        tools.map { "- \($0.name): \($0.description) Argument: \($0.arguments)" }.joined(separator: "\n")
+    }
+
+    /// Kör ett AppleScript med argument (som aldrig tolkas som kod) och returnerar utskriften.
+    static func appleScript(_ script: String, _ arguments: [String]) throws -> String {
+        if ProcessInfo.processInfo.environment["SAI_DRYRUN"] != nil {
+            // Testläge: kör inget i programmen, visa bara vad som skulle ha skickats.
+            print("  [torrkörning] AppleScript med \(arguments)")
+            return ""
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", script] + arguments
+        let output = Pipe(), errors = Pipe()
+        process.standardOutput = output
+        process.standardError = errors
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            print("  [osascript] \(message.trimmingCharacters(in: .whitespacesAndNewlines))")
+            if message.contains("-1743") || message.contains("Not authorized") {
+                throw ToolError("Jag har inte tillåtelse att styra det programmet. Slå på det i Systeminställningar under Integritet och säkerhet, Automatisering.")
+            }
+            throw ToolError("Det gick inte att göra det i programmet.")
+        }
+        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func require(_ args: [String: String], _ key: String) throws -> String {
+        guard let value = args[key]?.trimmingCharacters(in: .whitespaces), !value.isEmpty else {
+            throw ToolError("Jag behöver veta \(key).")
+        }
+        return value
+    }
+
+    /// Tillåter bara enkla namn, så att verktygen inte kan nå andra delar av datorn.
+    static func safeName(_ name: String) throws -> String {
+        guard !name.contains("/"), name != ".", name != "..", !name.hasPrefix(".") else {
+            throw ToolError("Namnet \(name) är inte tillåtet.")
+        }
+        return name
+    }
+
+    static func spokenLocation(_ url: URL) -> String {
+        switch url.lastPathComponent {
+        case "Desktop": return "Skrivbordet"
+        case "Documents": return "Dokument"
+        case "Downloads": return "Hämtade filer"
+        default: return url.lastPathComponent
+        }
+    }
+
+    /// Hittar ett program på både svenskt och engelskt namn, t.ex. "Kalkylatorn" eller "Calculator".
+    static func findApp(_ spoken: String) -> (name: String, url: URL)? {
+        let folders = ["/Applications", "/Applications/Utilities", "/System/Applications",
+                       "/System/Applications/Utilities", NSHomeDirectory() + "/Applications"]
+        var apps: [(names: [String], display: String, url: URL)] = []
+        for folder in folders {
+            for item in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] where item.hasSuffix(".app") {
+                let url = URL(fileURLWithPath: folder).appendingPathComponent(item)
+                let english = String(item.dropLast(4))
+                let local = swedishName(of: url) ?? english
+                apps.append(([english, local].map(normalize), local, url))
+            }
+        }
+        let wanted = normalize(spoken)
+        // Svensk bestämd form: "Kalkylatorn" -> "Kalkylator", "Kalendern" -> "Kalender".
+        var variants = [wanted]
+        for suffix in ["en", "n", "et", "t"] where wanted.hasSuffix(suffix) && wanted.count > suffix.count + 2 {
+            variants.append(String(wanted.dropLast(suffix.count)))
+        }
+        for variant in variants {
+            if let hit = apps.first(where: { $0.names.contains(variant) }) { return (hit.display, hit.url) }
+        }
+        for variant in variants where variant.count >= 4 {
+            if let hit = apps.first(where: { $0.names.contains { $0.hasPrefix(variant) } }) { return (hit.display, hit.url) }
+        }
+        // Sist: välj det program vars namn delar längst början med det som sades,
+        // t.ex. "anteckningsblocket" -> "Anteckningar". Minst sex tecken måste stämma.
+        func shared(_ a: String, _ b: String) -> Int { zip(a, b).prefix { $0 == $1 }.count }
+        let best = apps.map { app in (app, app.names.map { shared($0, wanted) }.max() ?? 0) }
+            .max { $0.1 < $1.1 }
+        if let best, best.1 >= 6 { return (best.0.display, best.0.url) }
+        return nil
+    }
+
+    /// Läser programmets svenska namn direkt ur programpaketet.
+    private static func swedishName(of app: URL) -> String? {
+        let resources = app.appendingPathComponent("Contents/Resources")
+        let keys = ["CFBundleDisplayName", "CFBundleName"]
+        if let data = try? Data(contentsOf: resources.appendingPathComponent("InfoPlist.loctable")),
+           let table = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+           let swedish = table["sv"] as? [String: Any] {
+            for key in keys { if let name = swedish[key] as? String { return name } }
+        }
+        if let data = try? Data(contentsOf: resources.appendingPathComponent("sv.lproj/InfoPlist.strings")),
+           let strings = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+            for key in keys { if let name = strings[key] as? String { return name } }
+        }
+        return nil
+    }
+
+    private static func normalize(_ text: String) -> String {
+        text.lowercased().trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+    }
+
+    /// Tolkar en sökväg. Bara filer i användarens hemmapp är tillåtna.
+    static func resolvePath(_ raw: String) throws -> URL {
+        let expanded = (raw.trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath
+        let url = URL(fileURLWithPath: expanded).standardizedFileURL
+        guard url.path.hasPrefix(NSHomeDirectory()) else {
+            throw ToolError("Jag arbetar bara med filer i din hemmapp.")
+        }
+        return url
+    }
+
+    /// Skickar text som tangenttryckningar till det aktiva programmet.
+    static func type(_ text: String) {
+        let source = CGEventSource(stateID: .hidSystemState)
+        let units = Array(text.utf16)
+        var index = 0
+        while index < units.count {
+            let chunk = Array(units[index..<min(index + 20, units.count)])
+            for keyDown in [true, false] {
+                let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: keyDown)
+                event?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
+                event?.post(tap: .cghidEventTap)
+            }
+            usleep(15_000)
+            index += 20
+        }
+    }
+
+    static func location(_ spoken: String?) throws -> URL {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let key = (spoken ?? "skrivbordet").lowercased()
+        if key.contains("skrivbord") || key.contains("desktop") { return home.appendingPathComponent("Desktop") }
+        if key.contains("dokument") || key.contains("document") { return home.appendingPathComponent("Documents") }
+        if key.contains("hämta") || key.contains("nedladd") || key.contains("download") { return home.appendingPathComponent("Downloads") }
+        if key.contains("hem") || key == "~" { return home }
+        if let spoken, spoken.hasPrefix("/") || spoken.hasPrefix("~") { return try resolvePath(spoken) }
+        throw ToolError("Jag vet inte vilken mapp \(spoken ?? "") är. Säg till exempel Skrivbordet, Dokument eller en sökväg.")
+    }
+}

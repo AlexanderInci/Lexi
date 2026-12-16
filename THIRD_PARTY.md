@@ -1,0 +1,25 @@
+# Tredjepartskomponenter
+
+SAI är licensierad under GPL-3.0 (se `LICENSE`). Appen bygger på följande komponenter, som har egna licenser.
+
+## Inbyggt i appen
+
+| Komponent | Används till | Licens |
+|---|---|---|
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) v1.13.8 | Kör Piper-rösten lokalt | Apache-2.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) (i sherpa-onnx) | Kör röstmodellen | MIT |
+| [espeak-ng](https://github.com/espeak-ng/espeak-ng) (i sherpa-onnx) | Uttal av svensk text | GPL-3.0 |
+| [piper-phonemize](https://github.com/rhasspy/piper-phonemize) (i sherpa-onnx) | Uttal av svensk text | MIT |
+| [MLX Swift](https://github.com/ml-explore/mlx-swift), [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) | Öppna språkmodeller lokalt | MIT |
+| [swift-transformers](https://github.com/huggingface/swift-transformers), [swift-huggingface](https://github.com/huggingface/swift-huggingface) | Tokenisering och modellnedladdning | Apache-2.0 |
+| swift-collections, swift-numerics, swift-crypto, swift-asn1, swift-jinja, swift-syntax | Hjälpbibliotek | Apache-2.0 |
+| yyjson, EventSource | Hjälpbibliotek | MIT |
+
+## Rösten
+
+Rösten **Alma** (`sv_SE-alma-medium`) av yeagersthlm, licensierad under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+<https://huggingface.co/yeagersthlm/piper-voice-sv-alma>. Tränad på NST Swedish TTS Dataset
+(Språkbanken, Nasjonalbiblioteket). Paketerad för sherpa-onnx av k2-fsa.
+
+Röstmotorn och rösten ligger inte i git, utan hämtas av `scripts/fetch-deps.sh` från sherpa-onnx releaser.

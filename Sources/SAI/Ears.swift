@@ -1,0 +1,101 @@
+import AVFoundation
+import Foundation
+import Speech
+
+/// Öronen: gör om tal till text med macOS inbyggda taligenkänning, lokalt på datorn.
+final class Ears {
+    private let recognizer: SFSpeechRecognizer
+    private let engine = AVAudioEngine()
+
+    init?(locale: Locale = Locale(identifier: "sv-SE")) {
+        guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else { return nil }
+        self.recognizer = recognizer
+    }
+
+    var runsOnDevice: Bool { recognizer.supportsOnDeviceRecognition }
+
+    static func requestAccess() async -> Bool {
+        let speech = await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
+        }
+        let microphone = await AVCaptureDevice.requestAccess(for: .audio)
+        return speech && microphone
+    }
+
+    /// Lyssnar tills användaren gör en paus och returnerar det som sades.
+    /// Returnerar en tom sträng om ingen pratade.
+    func listen(pause: TimeInterval = 1.2, idleLimit: TimeInterval = 45, maxDuration: TimeInterval = 30) async throws -> String {
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        if recognizer.supportsOnDeviceRecognition {
+            request.requiresOnDeviceRecognition = true  // inget ljud lämnar datorn
+        }
+
+        let input = engine.inputNode
+        input.removeTap(onBus: 0)
+        input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
+            request.append(buffer)
+            // Ljudnivån till animationen.
+            if let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 {
+                var sum: Float = 0
+                for i in 0..<Int(buffer.frameLength) { sum += samples[i] * samples[i] }
+                Stage.shared.setLevel(Stage.level(fromRMS: (sum / Float(buffer.frameLength)).squareRoot()))
+            }
+        }
+        Stage.shared.set(.listening)
+        engine.prepare()
+        try engine.start()
+
+        let state = ListenState()
+        let task = recognizer.recognitionTask(with: request) { result, error in
+            if let result {
+                state.update(text: result.bestTranscription.formattedString, final: result.isFinal)
+                Stage.shared.hearing(result.bestTranscription.formattedString)
+            } else if error != nil {
+                state.update(text: nil, final: true)
+            }
+        }
+
+        let start = Date()
+        while true {
+            try await Task.sleep(nanoseconds: 100_000_000)
+            let snapshot = state.snapshot()
+            let now = Date()
+            if snapshot.final { break }
+            if snapshot.text.isEmpty {
+                if now.timeIntervalSince(start) > idleLimit { break }  // ingen pratade, börja om
+            } else {
+                if now.timeIntervalSince(snapshot.lastChange) > pause { break }  // användaren pausade
+                if now.timeIntervalSince(start) > maxDuration { break }
+            }
+        }
+
+        request.endAudio()
+        task.cancel()
+        engine.stop()
+        input.removeTap(onBus: 0)
+        Stage.shared.setLevel(0)
+        return state.snapshot().text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+private final class ListenState: @unchecked Sendable {
+    private let lock = NSLock()
+    private var text = ""
+    private var lastChange = Date()
+    private var final = false
+
+    func update(text newText: String?, final isFinal: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        if let newText, newText != text {
+            text = newText
+            lastChange = Date()
+        }
+        if isFinal { final = true }
+    }
+
+    func snapshot() -> (text: String, lastChange: Date, final: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        return (text, lastChange, final)
+    }
+}

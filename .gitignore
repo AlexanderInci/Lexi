@@ -1,0 +1,10 @@
+# Byggt
+.build/
+.swiftpm/
+SAI.app
+.DS_Store
+
+# För stort för git: hämtas av scripts/fetch-deps.sh
+Vendor/sherpa-onnx/lib/
+Vendor/voices/
+Sources/SAI/Resources/piper/
