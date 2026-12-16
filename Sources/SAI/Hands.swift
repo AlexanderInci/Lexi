@@ -21,6 +21,18 @@ struct Tool {
     let run: ([String: String]) throws -> String
 }
 
+extension Hands {
+    /// Lexis egna verktyg (inställningar, röst, skola). Egen lista så att kompilatorn hinner typkontrollera.
+    static var extraTools: [Tool] {
+        var tools: [Tool] = [LoginItem.tool, Setup.tool, AppWatcher.tool, Uninstall.tool, SpeakerID.tool]
+        tools += Prefs.tools
+        tools += MathPractice.tools
+        tools.append(Curriculum.tool)
+        tools += Updater.tools
+        return tools
+    }
+}
+
 struct ToolError: LocalizedError {
     let message: String
     /// Om true läses felet upp direkt som en fråga till användaren, utan en ny runda i hjärnan.
@@ -212,7 +224,7 @@ struct Hands {
                 formatter.dateFormat = "EEEE d MMMM, 'klockan' HH:mm"
                 return "Det är \(formatter.string(from: Date()))."
             },
-        ] + [Knowledge.tool] + CalendarAccess.tools + MacApps.tools + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool, AppWatcher.tool, Uninstall.tool, SpeakerID.tool] + Prefs.tools + Updater.tools
+        ] + [Knowledge.tool] + CalendarAccess.tools + MacApps.tools + MailTools.tools + AppControl.tools + Hands.extraTools
     }
 
     func tool(named name: String) -> Tool? { tools.first { $0.name == name } }
@@ -259,6 +271,12 @@ struct Hands {
         (["språk", "engelska", "svenska", "english", "swedish", "language", "röst", "voice", "manlig", "kvinnlig",
           "mansröst", "kvinnoröst", "prata", "speak"], ["set_language", "set_voice"]),
         (["min röst", "my voice"], ["forget_my_voice"]),
+        (["räkna", "plus", "minus", "gånger", "delat", "matte", "matematik", "uppställ", "övning", "öva", "uppgift",
+          "årskurs", "klass", "läxa", "tal ", "+", "×", "÷", "math", "exercise", "practice", "grade", "times", "divided",
+          "homework", "calculate"], ["show_math", "math_exercise", "set_grade"]),
+        (["kursplan", "läroplan", "lgr", "centralt innehåll", "kunskapskrav", "betygskriteri", "betyg", "ska kunna",
+          "ska lära", "lär man sig", "läser man", "skolverket", "ämne", "årskurs", "syllabus", "curriculum", "learn in",
+          "grade criteria"], ["curriculum", "set_grade"]),
     ]
     /// Alltid med: billiga och ofta användbara.
     private static let base = ["current_time", "open_app", "search_knowledge", "remember"]

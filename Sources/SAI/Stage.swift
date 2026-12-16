@@ -241,6 +241,7 @@ final class StageController: NSObject, NSMenuDelegate {
 struct StageView: View {
     @ObservedObject var stage: Stage
     @State var renderer = OrbRenderer()
+    @ObservedObject var board = Board.shared
 
     var body: some View {
         ZStack {
@@ -252,6 +253,14 @@ struct StageView: View {
                 }
             }
             .ignoresSafeArea()
+            .opacity(board.frame == nil ? 1 : 0.3)
+
+            // Tavlan: Lexi visar hur hon räknar.
+            if let frame = board.frame {
+                BoardView(frame: frame)
+                    .padding(.bottom, 120)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
+            }
 
             VStack {
                 header
@@ -265,9 +274,6 @@ struct StageView: View {
 
     private var header: some View {
         HStack(alignment: .center) {
-            Text("S A I")
-                .font(.system(size: 22, weight: .light, design: .rounded))
-                .foregroundStyle(.white.opacity(0.85))
             Spacer()
             HStack(spacing: 10) {
                 PulseDot(color: renderer.palette(for: stage.mode).0)

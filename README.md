@@ -177,6 +177,18 @@ Utvecklarläge: `SAI_LANGUAGE=en` och `SAI_VOICE=male` provar ett val utan att �
   `(hörde en annan röst, …)`. Det stannar på datorn. Se vad taligenkänningen hör i en ljudfil med
   `Lexi --transcribe fil.aiff`, och jämför röster i ljudfiler med `Lexi --speaker-test a.aiff b.aiff`.
 
+## Lexi som lärare
+
+Lexi hjälper elever i årskurs 1–9. Säg till exempel *"Vad är 47 plus 35, Lexi?"*: uträkningen visas på en tavla,
+ett steg i taget, medan Lexi förklarar, med uppställning, minnessiffror, växling och liggande stolen som i skolan.
+Allt räknas av en räknemotor i koden, inte av språkmodellen, så svaren stämmer alltid.
+
+- *"Jag går i fyran, kan jag få en övning i gånger?"* ger ett tal på rätt nivå. Svarar eleven fel kommer först ett tips,
+  sedan räknar Lexi talet tillsammans med eleven.
+- *"Vad ska man kunna om bråk i matte i femman?"* eller *"Vad krävs för betyget E i engelska i nian?"* besvaras
+  utifrån Skolverkets kursplaner (Lgr22). De hämtas från Skolverkets öppna API och sparas på datorn, så att de
+  fungerar även utan internet. Inget om eleven skickas iväg.
+
 ## Kalender
 
 "Lexi, boka tandläkaren på fredag klockan tio" läggs in i appen **Kalender** med en påminnelse, och Lexi säger också

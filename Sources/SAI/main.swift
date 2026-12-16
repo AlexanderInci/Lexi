@@ -99,9 +99,12 @@ if let index = arguments.firstIndex(of: "--test"), index + 1 < arguments.count {
                           print("Lexi: \(question) -> \(autoYes ? "ja" : "nej") (testläge)")
                           return autoYes
                       })
-    print("Du: \(arguments[index + 1])")
-    let (called, rest) = WakeWord.split(arguments[index + 1])
-    await agent.handle(called && !rest.isEmpty ? rest : arguments[index + 1])
+    // Flera meningar i rad: --test "Ge mig en övning" "82"
+    for sentence in arguments[(index + 1)...].prefix(while: { !$0.hasPrefix("--") }) {
+        print("Du: \(sentence)")
+        let (called, rest) = WakeWord.split(sentence)
+        await agent.handle(called && !rest.isEmpty ? rest : sentence)
+    }
     exit(0)
   }
   dispatchMain()
@@ -161,6 +164,8 @@ func voiceLoop() async {
     // Väckningsord: Lexi gör bara något när namnet finns med, var som helst i meningen. Efter ett svar
     // är Lexi vaken i 30 sekunder: då räcker det att användaren pratar, med sin egen röst.
     SpeakerID.prepare()
+    // Skolverkets kursplaner sparas på datorn, så att Lexi kan svara om skolan även utan internet.
+    if !SAIFolders.dryRun { Curriculum.prefetchInBackground() }
     var awake = false
     var announceListening = true
     while true {
@@ -197,7 +202,11 @@ func voiceLoop() async {
             continue
         }
         if heard.isEmpty {
-            if awake { awake = false; announceListening = true }  // ingen fortsatte: vänta på Lexi igen
+            if awake {
+                // Ingen fortsatte: viloläge, och tavlan städas undan.
+                awake = false; announceListening = true
+                Board.shared.hide(); MathPractice.clear()
+            }
             continue
         }
         let (called, rest) = WakeWord.split(heard)
@@ -360,6 +369,28 @@ if let index = arguments.firstIndex(of: "--speaker-test"), index + 1 < arguments
         exit(0)
     }
     dispatchMain()
+}
+
+// Utvecklarläge: rita tavlan för ett räknetal, ett steg per PNG-fil, och avsluta.
+if let index = arguments.firstIndex(of: "--board-png"), index + 2 < arguments.count {
+  MainActor.assumeIsolated {
+    let folder = URL(fileURLWithPath: arguments[index + 1])
+    guard let tokens = MathEngine.extract(arguments[index + 2]), let lesson = try? MathEngine.lesson(for: tokens) else {
+        print("inget räknetal"); exit(1)
+    }
+    for (i, frame) in lesson.frames.enumerated() {
+        Board.shared.preview(frame)
+        Stage.shared.preview(.speaking, said: frame.speech, level: 0.3)
+        let view = StageView(stage: Stage.shared, renderer: OrbRenderer()).frame(width: 1512, height: 982)
+        let image = ImageRenderer(content: view)
+        image.scale = 1
+        if let cg = image.cgImage, let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) {
+            try? png.write(to: folder.appendingPathComponent("steg-\(i).png"))
+        }
+    }
+    print("ritade \(lesson.frames.count) steg")
+  }
+    exit(0)
 }
 
 // Utvecklarläge: rita app-ikonen (1024 × 1024) till en PNG-fil och avsluta.

@@ -39,3 +39,10 @@ Röstmotorn och rösten ligger inte i git, utan hämtas av `scripts/fetch-deps.s
 Modellen **CAM++** (`3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx`) från
 [3D-Speaker](https://github.com/modelscope/3D-Speaker), Apache-2.0, paketerad av sherpa-onnx.
 Lexi hämtar den första gången (cirka 30 MB) för att känna igen användarens röst.
+
+## Kursplaner
+
+Kursplanerna för grundskolan (Lgr22) hämtas från Skolverkets öppna data,
+[Syllabus API](https://api.skolverket.se/syllabus/swagger-ui/index.html). Kursplanerna är föreskrifter
+(SKOLFS) och därmed fria att återge enligt 9 § upphovsrättslagen. Lexi anger Skolverket som källa när hon
+använder dem. Bara de offentliga kursplanerna hämtas: inget om användaren eller eleven skickas till Skolverket.
