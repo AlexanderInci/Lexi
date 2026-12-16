@@ -199,13 +199,24 @@ enum Setup {
         return (try? FileManager.default.contentsOfDirectory(atPath: documents.path)) != nil
     }
 
-    /// Full diskåtkomst går inte att fråga efter direkt, så vi provar att läsa en skyddad fil.
+    /// Full diskåtkomst går inte att fråga efter direkt, så vi provar att läsa skyddade filer.
+    /// Flera kandidater, eftersom alla inte finns överallt: i macOS 27 saknas till exempel
+    /// användarens egen TCC.db, och Safari, Mail och Meddelanden kan vara oanvända.
     static func hasFullDiskAccess() -> Bool {
-        let protected = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/com.apple.TCC/TCC.db")
-        guard let handle = try? FileHandle(forReadingFrom: protected) else { return false }
-        try? handle.close()
-        return true
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let candidates = [
+            URL(fileURLWithPath: "/Library/Application Support/com.apple.TCC/TCC.db"),
+            home.appendingPathComponent("Library/Application Support/com.apple.TCC/TCC.db"),
+            home.appendingPathComponent("Library/Safari/Bookmarks.plist"),
+            home.appendingPathComponent("Library/Messages/chat.db"),
+        ]
+        for file in candidates {
+            if let handle = try? FileHandle(forReadingFrom: file) {
+                try? handle.close()
+                return true
+            }
+        }
+        return false
     }
 
     static func status() -> String {
