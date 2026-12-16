@@ -37,6 +37,7 @@ enum DeepThinking {
 
     /// Startar nedladdning och inläsning i bakgrunden, en gång.
     static func prepareInBackground() {
+        if SAIFolders.dryRun { print("  [torrkörning] hämtar inte den stora hjärnan"); return }
         lock.lock()
         guard state == .notStarted || state == .failed else { lock.unlock(); return }
         state = .loading
@@ -69,11 +70,17 @@ enum DeepThinking {
         "hur fungerar", "hur funkar", "vad tycker du", "ska jag", "borde jag", "rekommendera", "planera",
         "sammanfatta", "strategi", "resonera", "hur kan jag", "vad händer om", "hjälp mig förstå", "tänk igenom",
         "utvärdera", "argument", "hur mycket blir", "procent", "lös", "problem",
+        "why", "explain", "compare", "difference between", "calculate", "analyze", "analyse", "what's best",
+        "which is best", "pros and cons", "advantages", "disadvantages", "how does", "what do you think",
+        "should i", "recommend", "plan", "summarize", "strategy", "how can i", "what happens if", "help me understand",
+        "think through", "evaluate", "percent", "solve",
     ]
 
     /// Kommandon som är enkla att utföra, även om de är långa.
     private static let actionStarts = ["boka", "skicka", "öppna", "lägg", "påminn", "spela", "pausa", "ta bort",
-                                       "släng", "skriv", "mejla", "ring", "kom ihåg", "glöm", "visa", "starta"]
+                                       "släng", "skriv", "mejla", "ring", "kom ihåg", "glöm", "visa", "starta",
+                                       "book", "send", "open", "add", "remind", "play", "pause", "delete", "write",
+                                       "email", "call", "remember", "forget", "show", "start"]
 
     static func isHard(_ said: String) -> Bool {
         let text = said.lowercased()

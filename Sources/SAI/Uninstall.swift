@@ -15,6 +15,7 @@ enum Uninstall {
         var items = [
             SAIFolders.root,                                                     // minne och schema
             home.appendingPathComponent("Library/Logs/SAI"),                     // loggar
+            home.appendingPathComponent("Library/Application Support/SAI"),      // hämtade röster
         ]
         // De nedladdade hjärnorna (MLX-modeller).
         for model in [DeepThinking.modelID, MLXBrain.defaultModel] {
@@ -29,7 +30,7 @@ enum Uninstall {
         let bundle = Bundle.main.bundleIdentifier ?? "se.sai.assistant"
         if SAIFolders.dryRun {
             print("  [torrkörning] tccutil reset All \(bundle), inloggning av, data: \(deleteData ? dataItems.map(\.path) : []), app: \(Bundle.main.bundleURL.path)")
-            return "Klart (torrkörning)."
+            return L("Klart (torrkörning).", "Done (dry run).")
         }
 
         // 1. Alla tillstånd: mikrofon, taligenkänning, kalender, kontakter, Tillgänglighet, filer, Automatisering.
@@ -60,6 +61,7 @@ enum Uninstall {
         if (try? FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil)) != nil {
             done.append("appen")
         }
+        if Prefs.language == .en { return "I've removed everything you asked for. It's all in the Trash. Goodbye!" }
         let list = done.count > 1 ? done.dropLast().joined(separator: ", ") + " och " + done.last! : (done.first ?? "inget")
         return "Jag har tagit bort \(list). Allt ligger i papperskorgen. Hej då!"
     }
@@ -82,13 +84,14 @@ enum Uninstall {
     static func fromMenu() {
         StageController.setVisible(false)
         let alert = NSAlert()
-        alert.messageText = "Avinstallera SAI?"
-        alert.informativeText = "SAI tar bort alla tillstånd den har fått i macOS (mikrofon, kalender, kontakter, Tillgänglighet, Full diskåtkomst, Automatisering), slutar starta vid inloggning och flyttar appen till papperskorgen."
-        let checkbox = NSButton(checkboxWithTitle: "Radera även minne, schema, loggar och nedladdade hjärnor", target: nil, action: nil)
+        alert.messageText = L("Avinstallera SAI?", "Uninstall SAI?")
+        alert.informativeText = L("SAI tar bort alla tillstånd den har fått i macOS (mikrofon, kalender, kontakter, Tillgänglighet, Full diskåtkomst, Automatisering), slutar starta vid inloggning och flyttar appen till papperskorgen.",
+                                  "SAI removes every permission it has in macOS (microphone, calendar, contacts, Accessibility, Full Disk Access, Automation), stops opening at login and moves the app to the Trash.")
+        let checkbox = NSButton(checkboxWithTitle: L("Radera även minne, schema, loggar och nedladdade hjärnor", "Also delete memory, schedule, logs and downloaded brains"), target: nil, action: nil)
         checkbox.state = .off
         alert.accessoryView = checkbox
-        alert.addButton(withTitle: "Avinstallera")
-        alert.addButton(withTitle: "Avbryt")
+        alert.addButton(withTitle: L("Avinstallera", "Uninstall"))
+        alert.addButton(withTitle: L("Avbryt", "Cancel"))
         alert.alertStyle = .warning
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else {

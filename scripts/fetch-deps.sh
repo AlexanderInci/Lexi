@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Hämtar det som är för stort för git: röstmotorn (sherpa-onnx, statiska bibliotek) och rösten Alma.
+# Hämtar det som är för stort för git: röstmotorn (sherpa-onnx, statiska bibliotek) och de svenska
+# rösterna Alma (kvinna) och NST (man). De engelska rösterna hämtar appen själv när de behövs.
 # Körs automatiskt av start.sh och scripts/release.sh när filerna saknas.
 # Kontrollsummorna ser till att det är exakt de filer SAI är byggd och testad med.
 set -euo pipefail
@@ -11,6 +12,8 @@ SHERPA_SHA=9091bf160dc7fdacedbc906b212badf53c2993f4e5277a0e03998e96c31d60da
 VOICE=sv_SE-alma-medium
 VOICE_TAR=vits-piper-$VOICE.tar.bz2
 VOICE_SHA=4ab8212595575e52595bc95c37d0b4f79450c0f00b63496346cdc5941d913edc
+MALE=sv_SE-nst-medium
+MALE_SHA=5aed0f5ab75135fc3ba6a4f3567e171d72df753305b08a01ca42f79411587f67
 BASE=https://github.com/k2-fsa/sherpa-onnx/releases/download
 
 TMP=$(mktemp -d)
@@ -37,4 +40,11 @@ if [[ ! -f Sources/SAI/Resources/piper/$VOICE.onnx ]]; then
     mkdir -p Sources/SAI/Resources
     rm -rf Sources/SAI/Resources/piper
     mv "$TMP/vits-piper-$VOICE" Sources/SAI/Resources/piper
+fi
+
+if [[ ! -f Sources/SAI/Resources/piper/$MALE.onnx ]]; then
+    fetch "$BASE/tts-models/vits-piper-$MALE.tar.bz2" "$MALE.tar.bz2" "$MALE_SHA"
+    tar xjf "$TMP/$MALE.tar.bz2" -C "$TMP"
+    mv "$TMP/vits-piper-$MALE/$MALE.onnx" "$TMP/vits-piper-$MALE/$MALE.onnx.json" Sources/SAI/Resources/piper/
+    mv "$TMP/vits-piper-$MALE/MODEL_CARD" Sources/SAI/Resources/piper/MODEL_CARD-sv_SE-nst
 fi

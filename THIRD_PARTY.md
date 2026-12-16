@@ -22,4 +22,14 @@ Rösten **Alma** (`sv_SE-alma-medium`) av yeagersthlm, licensierad under
 <https://huggingface.co/yeagersthlm/piper-voice-sv-alma>. Tränad på NST Swedish TTS Dataset
 (Språkbanken, Nasjonalbiblioteket). Paketerad för sherpa-onnx av k2-fsa.
 
+Övriga röster (Piper, paketerade av sherpa-onnx):
+
+| Röst | Språk | Licens för data |
+|---|---|---|
+| **NST** (`sv_SE-nst-medium`), manlig | svenska | CC0 (NST Swedish TTS Dataset) |
+| **LJSpeech** (`en_US-ljspeech-medium`), kvinnlig | engelska | Public domain |
+| **Joe** (`en_US-joe-medium`), manlig | engelska | CC0 |
+
+De engelska rösterna hämtar appen själv första gången engelska väljs.
+
 Röstmotorn och rösten ligger inte i git, utan hämtas av `scripts/fetch-deps.sh` från sherpa-onnx releaser.

@@ -16,6 +16,36 @@ Skapad av Alexander Inci. Kräver en Mac med Apple-chip och macOS 27.
 
 SAI säger själv till när det finns en ny version.
 
+## Integritet
+
+SAI arbetar på din dator. Det finns inget konto, ingen molntjänst och ingen statistik som skickas till någon,
+inte heller till utvecklaren.
+
+**Det SAI läser** när du ber om det och har gett tillstånd: dina filer, mejl, kalender, kontakter,
+påminnelser, bilder och innehållet i program du ber SAI använda. Det läses bara för att svara dig, och
+lämnar inte datorn.
+
+**Det som stannar på datorn**
+- **Ljudet.** Taligenkänningen körs lokalt med Apples svenska modell. Ljud spelas inte in och sparas inte.
+  (Finns ingen lokal svensk modell på datorn använder macOS Apples taligenkänning på nätet.)
+- **Tänkandet.** Hjärnorna (Apples lokala modell och de öppna MLX-modellerna) körs på datorn.
+- **Rösten.** Piper läser upp svaren lokalt.
+- **Det SAI sparar:** minnet och schemat i `~/Documents/SAI`, loggen i `~/Library/Logs/SAI` (den innehåller
+  det SAI hörde och svarade, så att du kan se vad som hände) och inställningar i macOS. Lösenordsfält läses och
+  fylls aldrig i, och filer som ser ut att innehålla lösenord eller nycklar hoppas över i sökningar.
+
+**Det som går ut på nätet, och bara då**
+- **Webbsökning** när du ber om det: frågan skickas till DuckDuckGo via Safari.
+- **Webbsidor** du ber SAI öppna eller läsa.
+- **Mejl** du ber SAI skicka, via ditt eget Mail.
+- **Nedladdning av hjärnor** från Hugging Face, en gång per modell.
+- **Uppdateringskontroll** mot GitHub ungefär en gång per dygn. Bara versionsfilen hämtas, inget om dig skickas.
+
+**Du bestämmer.** Varje tillstånd ges i macOS och kan stängas av i Systeminställningar > Integritet och
+säkerhet. Saker som inte går att ångra, som att skicka, köpa eller radera, gör SAI bara efter ett tydligt ja.
+Säg "SAI, glöm …" för att ta bort något ur minnet, och "Vad vet du om mig?" för att höra vad som finns sparat.
+**Avinstallera SAI…** i menyraden tar bort alla tillstånd och, om du vill, allt SAI har sparat.
+
 ## Bygga från källkoden
 
 ```bash
@@ -105,12 +135,26 @@ sherpa-onnx v1.13.8 (statiska bibliotek i `Vendor/sherpa-onnx`), och rösten lig
 SAI.app/Contents/MacOS/SAI --say "Hej, jag är SAI."
 ```
 
-Byt röst genom att ersätta `Sources/SAI/Resources/piper` med en annan mapp från `Vendor/voices`
-(`sv_SE-alma` och `sv_SE-lisa` är kvinnliga, `sv_SE-nst` är manlig) och bygga om. Talhastigheten styrs av `lengthScale` i `Voice.swift`.
+Talhastigheten styrs av `lengthScale` i `Voice.swift`.
 
 Licenser att ha koll på innan SAI delas ut: sherpa-onnx och onnxruntime är Apache 2.0/MIT, men
 uttalsmotorn espeak-ng är GPL-3 och länkas in statiskt. Rösten alma (den som används) är CC BY 4.0 och kräver att man anger källan:
 https://huggingface.co/yeagersthlm/piper-voice-sv-alma. nst är CC0. lisa anger ingen licens.
+
+## Språk och röst
+
+SAI pratar **svenska** eller **engelska**, med en **kvinnlig** eller **manlig** röst (`Language.swift`).
+Välj i menyraden under **Språk** och **Röst**, eller säg "SAI, prata engelska", "SAI, byt till en manlig röst"
+(på engelska: "SAI, speak Swedish", "SAI, switch to a female voice"). SAI startar om med det nya valet.
+
+| | Kvinnlig | Manlig |
+|---|---|---|
+| Svenska | Alma (följer med) | NST (följer med) |
+| Engelska | LJSpeech (hämtas, cirka 65 MB) | Joe (hämtas, cirka 65 MB) |
+
+Första gången startar SAI på datorns språk. På engelska lyssnar taligenkänningen på engelska, de fasta
+replikerna är översatta, och det verktygen svarar på svenska översätts av hjärnan innan det läses upp.
+Utvecklarläge: `SAI_LANGUAGE=en` och `SAI_VOICE=male` provar ett val utan att ändra appens inställning.
 
 ## Prata med Sai
 

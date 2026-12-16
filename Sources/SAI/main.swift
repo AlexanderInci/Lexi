@@ -57,8 +57,9 @@ func isYes(_ answer: String) -> Bool {
     let words = answer.lowercased()
         .components(separatedBy: CharacterSet.letters.inverted)
         .filter { !$0.isEmpty }
-    if words.contains(where: { ["nej", "nä", "avbryt", "stopp", "inte"].contains($0) }) { return false }
-    return words.contains(where: { ["ja", "japp", "jajamen", "jo", "absolut", "kör", "gör", "okej", "visst"].contains($0) })
+    if words.contains(where: { ["nej", "nä", "avbryt", "stopp", "inte", "no", "nope", "cancel", "stop", "don", "not"].contains($0) }) { return false }
+    return words.contains(where: { ["ja", "japp", "jajamen", "jo", "absolut", "kör", "gör", "okej", "visst",
+                                    "yes", "yeah", "yep", "yup", "sure", "okay", "ok", "absolutely", "go", "please", "do"].contains($0) })
 }
 
 func chooseBrain() async -> Brain {
@@ -120,7 +121,7 @@ func voiceLoop() async {
         exit(1)
     }
     guard let ears = Ears() else {
-        print("Svensk taligenkänning är inte tillgänglig på den här datorn.")
+        print(L("Svensk taligenkänning är inte tillgänglig på den här datorn.", "English speech recognition isn't available on this computer."))
         exit(1)
     }
     print(ears.runsOnDevice ? "Taligenkänning: lokalt på datorn" : "Taligenkänning: OBS, svensk taligenkänning körs inte lokalt på den här datorn")
@@ -135,7 +136,7 @@ func voiceLoop() async {
                           return isYes(answer)
                       })
 
-    voice.say("Hej, jag är SAI. Säg SAI när du behöver mig.")
+    voice.say(L("Hej, jag är SAI. Säg SAI när du behöver mig.", "Hi, I'm SAI. Say SAI when you need me."))
 
     // Har SAI uppdaterats sedan förra gången? Berätta vad som är nytt.
     if let news = Release.updateAnnouncement() { voice.say(news) }
@@ -148,11 +149,11 @@ func voiceLoop() async {
         Stage.shared.set(.listening)
         let answer = (try? await ears.listen(pause: 1.0, idleLimit: 8)) ?? ""
         print("Du: \(answer)")
-        voice.say(isYes(answer) ? Updater.install(update) : "Okej, jag frågar igen i morgon. Säg sök efter uppdateringar när du vill.")
+        voice.say(isYes(answer) ? Updater.install(update) : L("Okej, jag frågar igen i morgon. Säg sök efter uppdateringar när du vill.", "Okay, I'll ask again tomorrow. Say check for updates whenever you like."))
     }
 
     for item in Schedule.takeDue() {
-        voice.say("Missad påminnelse: \(item.text), \(Schedule.spoken(item.time)).")
+        voice.say(L("Missad påminnelse: \(item.text), \(Schedule.spoken(item.time)).", "Missed reminder: \(item.text)."))
     }
 
     // Väckningsord: SAI gör bara något när användaren säger "SAI". Efter ett svar är SAI vaken
@@ -162,22 +163,23 @@ func voiceLoop() async {
     while true {
         // Påminnelser kontrolleras mellan varje lyssning, minst var tjugonde sekund.
         for item in Schedule.takeDue() {
-            voice.say("Påminnelse: \(item.text).")
+            voice.say(L("Påminnelse: \(item.text).", "Reminder: \(item.text)."))
             announceListening = true
         }
         // Ett nytt program som går att styra har öppnats: fråga om lov, men bara mellan samtal.
         if !awake, let app = AppWatcher.next() {
-            voice.say("Du öppnade \(app.name). Vill du att jag ska kunna styra det? Säg ja eller nej.")
+            voice.say(L("Du öppnade \(app.name). Vill du att jag ska kunna styra det? Säg ja eller nej.", "You opened \(app.name). Do you want me to be able to control it? Say yes or no."))
             Stage.shared.set(.listening)
             let answer = (try? await ears.listen(pause: 1.0, idleLimit: 8)) ?? ""
             if !answer.isEmpty { print("Du: \(answer)") }
             if isYes(answer) {
-                voice.say("Klicka OK i rutan från macOS.")
+                voice.say(L("Klicka OK i rutan från macOS.", "Click OK in the box from macOS."))
                 let status = await AppWatcher.requestControl(of: app)
-                voice.say(status == .granted ? "Klart, nu kan jag styra \(app.name)." : "Okej, då låter jag \(app.name) vara.")
+                voice.say(status == .granted ? L("Klart, nu kan jag styra \(app.name).", "Done, now I can control \(app.name).")
+                                             : L("Okej, då låter jag \(app.name) vara.", "Okay, I'll leave \(app.name) alone."))
             } else if !answer.isEmpty {
                 AppWatcher.markAsked(app.bundle)
-                voice.say("Okej, jag frågar inte om \(app.name) igen.")
+                voice.say(L("Okej, jag frågar inte om \(app.name) igen.", "Okay, I won't ask about \(app.name) again."))
             }
             announceListening = true
         }
@@ -217,8 +219,9 @@ func voiceLoop() async {
         }
 
         let lower = command.lowercased()
-        if lower.contains("hejdå") || lower.contains("hej då") || lower.contains("avsluta") {
-            voice.say("Hej då!")
+        if lower.contains("hejdå") || lower.contains("hej då") || lower.contains("avsluta")
+            || lower.contains("goodbye") || lower.contains("good bye") || lower.hasPrefix("quit") {
+            voice.say(L("Hej då!", "Goodbye!"))
             exit(0)
         }
         Stage.shared.set(.thinking)
@@ -237,7 +240,7 @@ func voiceLoop() async {
                                                    showOnStage: false, yielding: true)) ?? ""
                 if Task.isCancelled { return }
                 let (called, rest) = WakeWord.split(said)
-                if called, Agent.isCancel(rest) || rest.lowercased().contains("avsluta") {
+                if called, Agent.isCancel(rest) || rest.lowercased().contains("avsluta") || rest.lowercased().contains("quit") {
                     print("Du: \(said)")
                     Interrupt.request(.user)
                     work.cancel()
@@ -251,10 +254,10 @@ func voiceLoop() async {
         switch Interrupt.current {
         case .user:
             agent.forgetTask()
-            voice.say("Okej, jag avbryter.")
+            voice.say(L("Okej, jag avbryter.", "Okay, I'll stop."))
         case .timeout:
             agent.forgetTask()
-            voice.say("Det tog för lång tid, så jag avbröt. Försök gärna igen, kanske på ett enklare sätt.")
+            voice.say(L("Det tog för lång tid, så jag avbröt. Försök gärna igen, kanske på ett enklare sätt.", "That took too long, so I stopped. Feel free to try again, maybe in a simpler way."))
         case nil:
             break
         }
@@ -267,12 +270,14 @@ func voiceLoop() async {
         if Uninstall.requested {
             Uninstall.requested = false
             // Två tydliga frågor: först om avinstallationen, sedan om data.
-            voice.say("Vill du att jag avinstallerar mig? Då tar jag bort alla tillstånd jag har fått i macOS, slutar starta vid inloggning och flyttar appen till papperskorgen. Säg ja eller nej.")
+            voice.say(L("Vill du att jag avinstallerar mig? Då tar jag bort alla tillstånd jag har fått i macOS, slutar starta vid inloggning och flyttar appen till papperskorgen. Säg ja eller nej.",
+                        "Do you want me to uninstall myself? I'll remove every permission I have in macOS, stop opening at login and move the app to the Trash. Say yes or no."))
             Stage.shared.set(.listening)
             let first = (try? await ears.listen(pause: 1.0, idleLimit: 10)) ?? ""
             if !first.isEmpty { print("Du: \(first)") }
             if isYes(first) {
-                voice.say("Ska jag också radera ditt minne, ditt schema, loggarna och de nedladdade hjärnorna? Säger du nej ligger de kvar om du installerar mig igen.")
+                voice.say(L("Ska jag också radera ditt minne, ditt schema, loggarna och de nedladdade hjärnorna? Säger du nej ligger de kvar om du installerar mig igen.",
+                            "Should I also delete your memory, your schedule, the logs and the downloaded brains? If you say no, they'll still be here if you install me again."))
                 Stage.shared.set(.listening)
                 let second = (try? await ears.listen(pause: 1.0, idleLimit: 10)) ?? ""
                 if !second.isEmpty { print("Du: \(second)") }
@@ -280,9 +285,11 @@ func voiceLoop() async {
                 voice.say(message)
                 if !SAIFolders.dryRun { exit(0) }
             } else {
-                voice.say("Okej, jag stannar.")
+                voice.say(L("Okej, jag stannar.", "Okay, I'll stay."))
             }
         }
+        // Nytt språk eller ny röst: starta om, så börjar allt om på det nya valet.
+        if Prefs.restartRequested { Prefs.restart() }
         // Program som SAI använde kan ha tagit tangentbordet: ta tillbaka det.
         StageController.refocusSoon()
         awake = true
@@ -294,7 +301,7 @@ func voiceLoop() async {
 if let index = arguments.firstIndex(of: "--transcribe"), index + 1 < arguments.count {
     let files = Array(arguments[(index + 1)...])
     Task.detached {
-        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "sv-SE"))!
+        let recognizer = SFSpeechRecognizer(locale: Prefs.language.speechLocale)!
         for file in files {
             let request = SFSpeechURLRecognitionRequest(url: URL(fileURLWithPath: file))
             request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition

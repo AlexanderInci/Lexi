@@ -3,7 +3,7 @@ import CSherpaOnnx
 
 /// Rösten: läser upp svar med en Piper-röst som följer med i appen (körs lokalt via sherpa-onnx).
 /// Om Piper inte går att ladda används den bästa svenska systemrösten i stället.
-/// Rösten är alma (kvinnlig, CC BY 4.0). Byt röst genom att ersätta mappen Sources/SAI/Resources/piper (andra röster finns i Vendor/voices).
+/// Rösten väljs i Prefs (svenska/engelska, kvinna/man), se PiperVoices i Language.swift.
 struct Voice {
     private let speaker: Speaker
 
@@ -11,13 +11,15 @@ struct Voice {
         if let piper = PiperSpeaker() {
             speaker = piper
         } else {
+            // Den valda Piper-rösten finns inte (än): hämta den till nästa gång, använd macOS röst så länge.
+            PiperVoices.fetchCurrentInBackground()
             speaker = SystemSpeaker()
         }
     }
 
     /// Namnet skrivs SAI men uttalas Saj. Rösten skulle annars läsa S-A-I som bokstäver.
     static func pronounced(_ text: String) -> String {
-        text.replacingOccurrences(of: #"\b(SAI|Sai|sai)\b"#, with: "Saj", options: .regularExpression)
+        text.replacingOccurrences(of: #"\b(SAI|Sai|sai)\b"#, with: Prefs.language == .en ? "Sigh" : "Saj", options: .regularExpression)
     }
 
     func say(_ text: String) {
@@ -43,17 +45,16 @@ private final class PiperSpeaker: Speaker {
     private let lengthScale: Float = 0.95
 
     init?() {
-        guard let dir = Self.findVoiceDirectory(),
-              let model = try? FileManager.default.contentsOfDirectory(atPath: dir.path)
-                  .first(where: { $0.hasSuffix(".onnx") })
-        else {
-            print("(Hittade ingen Piper-röst i appen, använder systemrösten.)")
+        let voice = PiperVoices.current
+        guard let dir = VoiceFolder.find(), let files = PiperVoices.files(for: voice, bundled: dir) else {
+            print("(Piper-rösten \(voice.id) finns inte här, använder systemrösten.)")
             return nil
         }
+        let model = voice.id
 
         // Strängarna måste leva så länge rösten skapas; strdup och frigör efteråt.
-        let paths = [dir.appendingPathComponent(model).path,
-                     dir.appendingPathComponent("tokens.txt").path,
+        let paths = [files.model.path,
+                     files.tokens.path,
                      dir.appendingPathComponent("espeak-ng-data").path,
                      "cpu"].map { strdup($0) }
         defer { paths.forEach { free($0) } }
@@ -79,7 +80,7 @@ private final class PiperSpeaker: Speaker {
         let rate = Double(SherpaOnnxOfflineTtsSampleRate(tts))
         let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!
         engine.connect(player, to: engine.mainMixerNode, format: format)
-        print("(Röst: Piper \(model.replacingOccurrences(of: ".onnx", with: "")))")
+        print("(Röst: Piper \(model))")
     }
 
     deinit { SherpaOnnxDestroyOfflineTts(tts) }
@@ -124,29 +125,6 @@ private final class PiperSpeaker: Speaker {
             Stage.shared.setLevel(index < envelope.count ? envelope[index] : 0)
         }
     }
-
-    /// Letar upp mappen "piper" bland appens resurser.
-    private static func findVoiceDirectory() -> URL? {
-        let fm = FileManager.default
-        if let custom = ProcessInfo.processInfo.environment["SAI_PIPER_DIR"] {
-            return URL(fileURLWithPath: custom)
-        }
-        let roots = [Bundle.main.resourceURL,
-                     Bundle.main.executableURL?.deletingLastPathComponent()].compactMap { $0 }
-        for root in roots {
-            let direct = root.appendingPathComponent("piper")
-            if fm.fileExists(atPath: direct.path) { return direct }
-            let bundles = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-            for bundle in bundles where bundle.pathExtension == "bundle" {
-                for candidate in [bundle.appendingPathComponent("piper"),
-                                  bundle.appendingPathComponent("Contents/Resources/piper")]
-                where fm.fileExists(atPath: candidate.path) {
-                    return candidate
-                }
-            }
-        }
-        return nil
-    }
 }
 
 // MARK: - Systemröst (reserv)
@@ -156,10 +134,13 @@ private final class SystemSpeaker: Speaker {
     let voice: AVSpeechSynthesisVoice?
 
     init() {
-        let swedish = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "sv-SE" }
-        // Högst kvalitet först: premium > förbättrad > standard.
-        voice = swedish.max { $0.quality.rawValue < $1.quality.rawValue }
-            ?? AVSpeechSynthesisVoice(language: "sv-SE")
+        let code = Prefs.language.speechCode
+        let wanted: AVSpeechSynthesisVoiceGender = Prefs.gender == .male ? .male : .female
+        let all = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == code }
+        let matching = all.filter { $0.gender == wanted }
+        // Högst kvalitet först: premium > förbättrad > standard. Rätt kön om det finns.
+        voice = (matching.isEmpty ? all : matching).max { $0.quality.rawValue < $1.quality.rawValue }
+            ?? AVSpeechSynthesisVoice(language: code)
         print("(Röst: \(voice?.name ?? "standard"), kvalitet \(voice?.quality.rawValue ?? 0))")
     }
 

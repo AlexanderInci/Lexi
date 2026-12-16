@@ -47,6 +47,9 @@ enum Updater {
 
     /// Meningen SAI säger när det finns en ny version.
     static func question(for update: Available) -> String {
+        if Prefs.language == .en {
+            return "There's a new version of SAI, \(Release.spokenVersion(update.version)). Do you want me to get it? Say yes or no."
+        }
         var text = "Det finns en ny version av SAI, \(Release.spokenVersion(update.version))."
         if let notes = update.notes, !notes.isEmpty { text += " Nytt: \(notes)" }
         return text + " Vill du att jag hämtar den? Säg ja eller nej."
@@ -55,11 +58,12 @@ enum Updater {
     /// Hämtar uppdateringen. Tills Sparkle är inbyggt öppnas nedladdningen så att användaren kan installera den.
     static func install(_ update: Available) -> String {
         guard let url = update.downloadURL, url.scheme == "https" else {
-            return "Jag hittar ingen nedladdning för den versionen."
+            return L("Jag hittar ingen nedladdning för den versionen.", "I can't find a download for that version.")
         }
         StageController.setVisible(false)  // annars ligger animationen över nedladdningen
         NSWorkspace.shared.open(url)
-        return "Jag har öppnat nedladdningen. Öppna filen och dra SAI till Program, så startar jag om med den nya versionen."
+        return L("Jag har öppnat nedladdningen. Öppna filen och dra SAI till Program, så startar jag om med den nya versionen.",
+                 "I've opened the download. Open the file and drag SAI to Applications, and I'll restart with the new version.")
     }
 
     /// Senast hittade uppdatering, som install_update hämtar.

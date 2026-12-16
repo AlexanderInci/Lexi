@@ -6,11 +6,12 @@ import Foundation
 /// Ny version: höj `current` och `build`, och lägg till en rad överst i `notes`
 /// med en kort mening som SAI kan säga högt.
 enum Release {
-    static let current = "0.5.1"
-    static let build = 10
+    static let current = "0.6"
+    static let build = 11
 
     /// Nyheter per version, nyast först. Skrivs för att läsas upp.
     static let notes: [(version: String, spoken: String)] = [
+        ("0.6", "Nu kan du välja mellan en kvinnlig och en manlig röst, och jag kan prata engelska. Välj under Språk och Röst i menyraden, eller säg till exempel: SAI, byt till en manlig röst."),
         ("0.5.1", "Nu kan du avinstallera mig ordentligt. Säg SAI, avinstallera dig, eller välj Avinstallera SAI i menyraden, så tar jag bort alla mina tillstånd."),
         ("0.5", "Jag kan nu läsa och ändra din kalender, söka på webben i Safari, slå upp kontakter och spela musik. Svåra frågor tänker jag igenom med en större hjärna. När du öppnar ett nytt program frågar jag om jag får styra det, och jag förstår programnamn bättre."),
         ("0.4.3", "Jag svarar snabbare, och jag kan leta i dina dokument och mejl när du frågar om något du har sparat. Fråga vad vet du om mig, så berättar jag vad jag minns."),
@@ -40,13 +41,14 @@ enum Release {
               isNewer(current, than: previous) else { return nil }
         let news = notes.filter { isNewer($0.version, than: previous) && !isNewer($0.version, than: current) }
             .map(\.spoken)
+        if Prefs.language == .en { return "I've been updated to version \(spokenVersion(current))." }
         let intro = "Jag har uppdaterats till version \(spokenVersion(current))."
         return news.isEmpty ? intro : intro + " Nytt: " + news.joined(separator: " ")
     }
 
     /// "0.3" -> "0 punkt 3", så att rösten inte läser det som ett datum eller decimaltal.
     static func spokenVersion(_ version: String) -> String {
-        version.replacingOccurrences(of: ".", with: " punkt ")
+        version.replacingOccurrences(of: ".", with: L(" punkt ", " point "))
     }
 
     /// Jämför versioner del för del: 0.10 är nyare än 0.9.

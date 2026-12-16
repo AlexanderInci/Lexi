@@ -17,8 +17,11 @@ final class Agent {
         guard !words.isEmpty, words.count <= 6 else { return false }
         let text = " " + words.joined(separator: " ") + " "
         return [" hoppa över ", " avbryt ", " strunta i det ", " strunta i ", " glöm det ", " skit samma ",
-                " låt bli ", " lägg ner ", " det var inget ", " inget mer ", " stopp ", " sluta "]
+                " låt bli ", " lägg ner ", " det var inget ", " inget mer ", " stopp ", " sluta ",
+                " never mind ", " nevermind ", " skip it ", " forget it ", " don t bother "]
             .contains(where: text.contains)
+            // "Stop" och "cancel" bara ensamma: "stop the music" är ett kommando, inte ett avbrott.
+            || ["stop", "stop it", "cancel", "cancel that", "cancel it", "stop that"].contains(words.joined(separator: " "))
     }
 
     /// "Vad vet du om mig?", "Vad minns du om mig?", "Vad har du sparat om mig?"
@@ -26,7 +29,8 @@ final class Agent {
         let text = " " + said.lowercased().components(separatedBy: CharacterSet.letters.inverted)
             .filter { !$0.isEmpty }.joined(separator: " ") + " "
         return [" vad vet du om mig ", " vad minns du om mig ", " vad har du sparat om mig ", " vad kommer du ihåg om mig ",
-                " vem är jag ", " vad vet du om mig själv ", " berätta vad du vet om mig ", " vad har du lärt dig om mig "]
+                " vem är jag ", " vad vet du om mig själv ", " berätta vad du vet om mig ", " vad har du lärt dig om mig ",
+                " what do you know about me ", " what do you remember about me ", " who am i ", " what have you saved about me "]
             .contains(where: text.contains)
     }
 
@@ -37,7 +41,8 @@ final class Agent {
             if let colon = text.firstIndex(of: ":"), text.distance(from: text.startIndex, to: colon) == 10 {
                 text = String(text[text.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
             }
-            for (from, to) in [("Användarens ", "din "), ("användarens ", "din "), ("Användaren ", "du "), ("användaren ", "dig ")] {
+            for (from, to) in [("Användarens ", "din "), ("användarens ", "din "), ("Användaren ", "du "), ("användaren ", "dig "),
+                               ("The user's ", "your "), ("the user's ", "your "), ("The user ", "you "), ("the user ", "you ")] {
                 text = text.replacingOccurrences(of: from, with: to)
             }
             text = text.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
@@ -45,15 +50,16 @@ final class Agent {
         }
         // Namnet på datorns konto, om minnet inte redan har ett namn.
         let account = NSFullUserName().split(separator: " ").first.map(String.init) ?? ""
-        if !account.isEmpty, !facts.contains(where: { $0.lowercased().contains("heter") }) {
-            facts.insert("Du heter \(account), enligt datorns konto", at: 0)
+        if !account.isEmpty, !facts.contains(where: { $0.lowercased().contains("heter") || $0.lowercased().contains("name") }) {
+            facts.insert(L("Du heter \(account), enligt datorns konto", "Your name is \(account), according to this computer's account"), at: 0)
         }
         if facts.isEmpty {
-            return "Jag vet inget om dig än. Säg till exempel: kom ihåg att jag gillar kaffe, så sparar jag det."
+            return L("Jag vet inget om dig än. Säg till exempel: kom ihåg att jag gillar kaffe, så sparar jag det.",
+                     "I don't know anything about you yet. Say for example: remember that I like coffee, and I'll save it.")
         }
         let shown = facts.suffix(10)
-        let more = facts.count > shown.count ? " Det finns \(facts.count - shown.count) saker till i mitt minne." : ""
-        return "Det här vet jag om dig: " + shown.joined(separator: ". ") + "." + more
+        let more = facts.count > shown.count ? L(" Det finns \(facts.count - shown.count) saker till i mitt minne.", " There are \(facts.count - shown.count) more things in my memory.") : ""
+        return L("Det här vet jag om dig: ", "This is what I know about you: ") + shown.joined(separator: ". ") + "." + more
     }
 
     /// Verktyg som bara läser: att köra dem igen i samma uppgift ger inget nytt.
@@ -62,7 +68,8 @@ final class Agent {
                                          "read_webpage", "list_safari_tabs", "find_contact", "web_search"]
 
     static let rememberPhrases = ["kom ihåg att", "kom ihåg", "glöm inte att", "glöm inte", "spara att",
-                                  "lägg på minnet att", "notera att", "minns att"]
+                                  "lägg på minnet att", "notera att", "minns att",
+                                  "remember that", "remember", "don't forget that", "don't forget", "note that", "save that"]
 
     /// "Kom ihåg att jag gillar kaffe" -> "Användaren gillar kaffe". Nil om meningen inte börjar så,
     /// eller om den nämner en tid: då är det en påminnelse, och den sköter hjärnan.
@@ -72,16 +79,22 @@ final class Agent {
         guard let phrase = rememberPhrases.first(where: { lower.hasPrefix($0 + " ") }) else { return nil }
         let timeWords = ["klockan", "kl ", "i morgon", "imorgon", "i kväll", "ikväll", "i eftermiddag", "i övermorgon",
                          "om en", "om två", "om tre", "minuter", "timme", "måndag", "tisdag", "onsdag", "torsdag",
-                         "fredag", "lördag", "söndag", "påminn"]
+                         "fredag", "lördag", "söndag", "påminn",
+                         " at ", "tomorrow", "tonight", "o'clock", "minutes", "hour", "monday", "tuesday", "wednesday",
+                         "thursday", "friday", "saturday", "sunday", "remind"]
         if timeWords.contains(where: lower.contains) { return nil }
         var fact = String(text.dropFirst(phrase.count)).trimmingCharacters(in: .whitespaces)
         if fact.lowercased().hasPrefix("att ") { fact = String(fact.dropFirst(4)) }
+        if fact.lowercased().hasPrefix("that ") { fact = String(fact.dropFirst(5)) }
         guard !fact.isEmpty else { return nil }
         // Skriv om "jag/mig/min" till användaren, så att minnet är tydligt när hjärnan läser det senare.
         let words = fact.split(separator: " ", omittingEmptySubsequences: false).map { word -> String in
             switch word.lowercased() {
             case "jag", "mig": return "användaren"
             case "min", "mitt", "mina": return "användarens"
+            case "i", "me": return "the user"
+            case "my", "mine": return "the user's"
+            case "i'm": return "the user is"
             default: return String(word)
             }
         }
@@ -92,7 +105,8 @@ final class Agent {
     /// Ber användaren SAI att minnas något? "Kom ihåg att…", "spara att…", "glöm inte…".
     static func asksToRemember(_ said: String) -> Bool {
         let text = said.lowercased()
-        return ["kom ihåg", "komihåg", "kom i håg", "spara att", "spara det", "glöm inte", "lägg på minnet", "minns att", "notera att"]
+        return ["kom ihåg", "komihåg", "kom i håg", "spara att", "spara det", "glöm inte", "lägg på minnet", "minns att", "notera att",
+                "remember", "don't forget", "note that", "save that"]
             .contains(where: text.contains)
     }
     static let declined = "Användaren sa nej, så inget gjordes."
@@ -119,8 +133,8 @@ final class Agent {
         ## Hur du arbetar
 
         Du är en röststyrd assistent som arbetar direkt på användarens Mac.
-        Användaren pratar med dig och hör dina svar uppläst. Svara på samma språk som användaren,
-        oftast svenska, kort och naturligt, med högst \(deepMode ? "fem" : "två") meningar. Använd inga listor, rubriker eller emojis.
+        Användaren pratar med dig och hör dina svar uppläst. Svara på \(Prefs.language == .en ? "engelska" : "svenska"),
+        kort och naturligt, med högst \(deepMode ? "fem" : "två") meningar. Använd inga listor, rubriker eller emojis.
         Var ärlig: om du inte vet säkert, säg vad du vet och vad du inte vet. Gissa aldrig fakta.
         Om frågan är otydlig, ställ en kort följdfråga i stället för att gissa vad användaren menar.\(deepMode ? "\nDet här är en svår fråga: tänk igenom den steg för steg innan du svarar, hämta fakta med verktygen om det behövs, och ge sedan ett genomtänkt svar." : "")
 
@@ -155,7 +169,7 @@ final class Agent {
         Hittar du inget, säg det. Hitta aldrig på innehåll i filer eller mejl.
         Tänk som en kunnig medhjälpare: om det användaren ber om inte behövs, redan är gjort, kan göras
         enklare eller har en risk, säg det kort i en mening och föreslå det bättre sättet. Gör sedan det
-        användaren bad om, om hen inte ändrar sig. Ge bara tips när de faktiskt hjälper, inte varje gång.
+        användaren bad om, om hen inte ändrar sig. Ge bara tips när de faktiskt hjälper, inte varje gång.\(Prefs.language == .en ? "\n\nIMPORTANT: The user speaks English. Always write the \"say\" text in English, even when tool results are in Swedish." : "")
         """
     }
 
@@ -191,8 +205,8 @@ final class Agent {
         let heard = MailTools.writtenAddresses(utterance)
         if WakeWord.isHelpCall(heard) {
             history.append("Användare: \(heard)")
-            speak("Med vadå?")
-            history.append("SAI: Med vadå?")
+            await say(L("Med vadå?", "With what?"))
+            history.append("SAI: " + L("Med vadå?", "With what?"))
             return
         }
         if Agent.asksWhatYouKnow(heard) {
@@ -200,7 +214,7 @@ final class Agent {
             history.append("Användare: \(heard)")
             let answer = Agent.whatIKnow()
             history.append("SAI: \(answer)")
-            speak(answer)
+            await say(answer)
             return
         }
         if WakeWord.isThanks(heard) {
@@ -211,7 +225,7 @@ final class Agent {
         if Agent.isCancel(heard) {
             // "Hoppa över", "avbryt": släpp det pågående helt, så att hjärnan inte fortsätter på det.
             history.removeAll()
-            speak("Okej, då lägger vi ner det.")
+            await say(L("Okej, då lägger vi ner det.", "Okay, let's drop it."))
             return
         }
         history.append("Användare: \(heard)")
@@ -221,20 +235,31 @@ final class Agent {
         // "jag minns" utan att spara, eller tar "glöm inte" för "glöm".
         // "Glöm allt om kaffe": kör forget direkt (det frågar ändå om lov först).
         let lowerHeard = heard.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        for prefix in ["glöm allt om ", "glöm bort att ", "glöm att "] where lowerHeard.hasPrefix(prefix) {
+        for prefix in ["glöm allt om ", "glöm bort att ", "glöm att ", "forget everything about ", "forget about ", "forget that "] where lowerHeard.hasPrefix(prefix) {
             let phrase = String(lowerHeard.dropFirst(prefix.count))
             let (result, _) = await run("forget", ["phrase": phrase])
-            let spoken = result == Agent.declined ? "Okej, då låter jag bli."
+            let spoken = result == Agent.declined ? L("Okej, då låter jag bli.", "Okay, I won't.")
                 : (result.hasPrefix("Misslyckades: ") ? String(result.dropFirst("Misslyckades: ".count)) : result)
             history.append("SAI: \(spoken)")
-            speak(spoken)
+            await say(spoken)
+            return
+        }
+        // "Öppna VS Code" / "Open Safari": ett känt program öppnas direkt, utan att hjärnan behöver gissa verktyg.
+        for prefix in ["öppna ", "starta ", "open ", "start ", "launch "] where lowerHeard.hasPrefix(prefix) {
+            let name = String(lowerHeard.dropFirst(prefix.count))
+            guard case .sure = AppNames.resolve(name) else { break }
+            let (result, _) = await run("open_app", ["name": name])
+            let spoken = result.hasPrefix("Misslyckades: ") ? String(result.dropFirst("Misslyckades: ".count))
+                : (result.hasPrefix(Agent.askPrefix) ? String(result.dropFirst(Agent.askPrefix.count)) : result)
+            history.append("SAI: \(spoken)")
+            await say(spoken)
             return
         }
         if let fact = Agent.factToRemember(heard) {
             let (result, _) = await run("remember", ["fact": fact])
             let spoken = result.hasPrefix("Misslyckades: ") ? String(result.dropFirst("Misslyckades: ".count)) : result
             history.append("SAI: \(spoken)")
-            speak(spoken)
+            await say(spoken)
             return
         }
 
@@ -242,11 +267,11 @@ final class Agent {
         let hard = DeepThinking.isHard(heard)
         var thinkers: [(brain: Brain, deep: Bool)] = [(brain, false)]
         if hard, let deep = DeepThinking.brain {
-            speak("Bra fråga, jag tänker en stund.")
+            await say(L("Bra fråga, jag tänker en stund.", "Good question, let me think for a moment."))
             thinkers = [(deep, true)]
         } else {
             if hard, DeepThinking.current != .ready, DeepThinking.announceDownloadOnce() {
-                speak("Det här är en svår fråga. Jag hämtar en större hjärna för sådana frågor, det tar en stund första gången. Så länge svarar jag så gott jag kan.")
+                await say(L("Det här är en svår fråga. Jag hämtar en större hjärna för sådana frågor, det tar en stund första gången. Så länge svarar jag så gott jag kan.", "That's a hard question. I'm fetching a bigger brain for questions like that, which takes a while the first time. Meanwhile I'll answer as well as I can."))
             }
             if hard { DeepThinking.prepareInBackground() }
             if let deep = DeepThinking.brain { thinkers.append((deep, true)) }
@@ -256,7 +281,7 @@ final class Agent {
         for (attempt, thinker) in thinkers.enumerated() {
         if attempt > 0 {
             if Interrupt.requested || Task.isCancelled { return }
-            speak("Jag behöver tänka lite till.")
+            await say(L("Jag behöver tänka lite till.", "I need to think a little more."))
             history.append("(Den förra hjärnan kom inte fram. Lös uppgiften och svara användaren.)")
         }
         deepMode = thinker.deep
@@ -276,7 +301,7 @@ final class Agent {
                 if Interrupt.requested || Task.isCancelled { return }
             } catch {
                 if Interrupt.requested || Task.isCancelled { return }
-                speak("Något gick fel i mitt tänkande. \(error.localizedDescription)")
+                await say(L("Något gick fel i mitt tänkande.", "Something went wrong in my thinking.") + " \(error.localizedDescription)")
                 return
             }
 
@@ -284,7 +309,7 @@ final class Agent {
             switch Step.parse(raw, isTool: { self.hands.tool(named: $0) != nil }) {
             case .say(let text):
                 history.append("SAI: \(text)")
-                speak(text)
+                await say(text)
                 return
 
             case .tool(let name, let args):
@@ -292,7 +317,7 @@ final class Agent {
                 if succeededReads.contains(name) {
                     if let text = Step.sayText(in: raw) {
                         history.append("SAI: \(text)")
-                        speak(text)
+                        await say(text)
                         return
                     }
                     history.append("(Du har redan resultatet ovan. Svara nu användaren med {\"say\": ...} utifrån det.)")
@@ -303,7 +328,7 @@ final class Agent {
                     // Hjärnan upprepar verktyget men har redan skrivit svaret: säg det.
                     if let text = Step.sayText(in: raw) {
                         history.append("SAI: \(text)")
-                        speak(text)
+                        await say(text)
                         return
                     }
                     // Hjärnan upprepar sig: be den svara i stället för att köra verktyget igen.
@@ -318,19 +343,19 @@ final class Agent {
                     // Något saknas som bara användaren vet: fråga direkt.
                     let question = String(result.dropFirst(Agent.askPrefix.count))
                     history.append("SAI: \(question)")
-                    speak(question)
+                    await say(question)
                     return
                 }
                 if result == Agent.declined {
                     // Användaren sa nej: svara kort själv i stället för att låta hjärnan förklara.
                     history.append("SAI: Okej, då låter jag bli.")
-                    speak("Okej, då låter jag bli.")
+                    await say(L("Okej, då låter jag bli.", "Okay, I won't."))
                     return
                 }
                 if succeeded, hands.tool(named: name)?.speaksResult == true {
                     // Åtgärden lyckades: säg resultatet direkt, det är snabbare och kan inte bli fel.
                     history.append("SAI: \(result)")
-                    speak(result)
+                    await say(result)
                     return
                 }
                 history.append("Verktyg: \(result)")
@@ -345,17 +370,37 @@ final class Agent {
         // Hjärnan kom inte fram till ett svar men ett verktyg hittade något: säg det enkelt.
         if let fallback, !fallback.isEmpty {
             history.append("SAI: \(fallback)")
-            speak(fallback)
+            await say(fallback)
             return
         }
-        speak("Jag kom inte fram till något svar. Kan du säga det på ett annat sätt?")
+        await say(L("Jag kom inte fram till något svar. Kan du säga det på ett annat sätt?", "I couldn't come up with an answer. Could you say it another way?"))
+    }
+
+    /// Säger texten. På engelska översätts svensk text (t.ex. verktygens svar) först.
+    private func say(_ text: String) async {
+        speak(await localized(text))
+    }
+
+    /// Svensk text till engelska när SAI pratar engelska. Annars som den är.
+    func localized(_ text: String) async -> String {
+        guard Prefs.language == .en, Agent.looksSwedish(text), !(brain is RuleBrain) else { return text }
+        let instruction = "Translate the text to natural spoken English. Keep names, numbers and email addresses as they are. Reply with only the translation."
+        guard let raw = try? await brain.next(system: instruction, conversation: text) else { return text }
+        let translated = (Step.sayText(in: raw) ?? raw).trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"")))
+        return translated.isEmpty ? text : translated
+    }
+
+    static func looksSwedish(_ text: String) -> Bool {
+        if text.rangeOfCharacter(from: CharacterSet(charactersIn: "åäöÅÄÖ")) != nil { return true }
+        let words = Set(text.lowercased().components(separatedBy: CharacterSet.letters.inverted))
+        return !words.isDisjoint(with: ["jag", "och", "inte", "det", "som", "har", "med", "till", "kan", "vill", "finns", "säg", "ingen", "inget"])
     }
 
     private func run(_ name: String, _ args: [String: String]) async -> (String, Bool) {
         var name = name
         // "Skriv ett utkast" ska aldrig bli ett skickat mejl, även om hjärnan väljer fel.
         if name == "send_email", let said = history.last(where: { $0.hasPrefix("Användare:") })?.lowercased(),
-           said.contains("utkast") || said.contains("förbered") {
+           said.contains("utkast") || said.contains("förbered") || said.contains("draft") || said.contains("prepare") {
             name = "draft_email"
         }
         if name == "remember", !Agent.asksToRemember(history.last(where: { $0.hasPrefix("Användare:") }) ?? "") {
@@ -378,7 +423,7 @@ final class Agent {
             let target = (args["name"] ?? args["phrase"]).map { " \($0)" } ?? ""
             let question = tool.confirmation?(args)
                 ?? "Vill du att jag ska köra \(Step.spokenName(name))\(target)? Säg ja eller nej."
-            let ok = await confirm(question)
+            let ok = await confirm(await localized(question))
             if !ok {
                 return (Agent.declined, false)
             }
@@ -386,7 +431,7 @@ final class Agent {
         if SAIFolders.dryRun && !["current_time", "remember", "app_version", "check_for_updates", "look_at_app", "search_knowledge"].contains(name) {  // remember skyddar sig själv i torrkörning
             // Testläge: kör inget på riktigt.
             print("  [torrkörning] \(name) \(args.sorted { $0.key < $1.key })")
-            return ("Klart (torrkörning).", true)
+            return (L("Klart (torrkörning).", "Done (dry run)."), true)
         }
         do {
             let result = try tool.run(args)

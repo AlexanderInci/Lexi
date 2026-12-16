@@ -212,7 +212,7 @@ struct Hands {
                 formatter.dateFormat = "EEEE d MMMM, 'klockan' HH:mm"
                 return "Det är \(formatter.string(from: Date()))."
             },
-        ] + [Knowledge.tool] + CalendarAccess.tools + MacApps.tools + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool, AppWatcher.tool, Uninstall.tool] + Updater.tools
+        ] + [Knowledge.tool] + CalendarAccess.tools + MacApps.tools + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool, AppWatcher.tool, Uninstall.tool] + Prefs.tools + Updater.tools
     }
 
     func tool(named name: String) -> Tool? { tools.first { $0.name == name } }
@@ -227,28 +227,37 @@ struct Hands {
     /// Verktygsgrupper och orden som väcker dem. Hjärnan får bara de verktyg som passar det som sades:
     /// en kortare instruktion gör varje tankesteg snabbare och minskar risken att fel verktyg väljs.
     private static let groups: [(words: [String], tools: [String])] = [
-        (["mejl", "mail", "mejla", "maila", "e-post", "epost", "inkorg", "skicka", "svara", "utkast", "brev", "adress", "snabel"],
+        (["mejl", "mail", "mejla", "maila", "e-post", "epost", "inkorg", "skicka", "svara", "utkast", "brev", "adress", "snabel",
+          "email", "inbox", "reply", "draft", "send", "address"],
          ["send_email", "draft_email", "list_emails", "search_email", "read_email", "find_contact"]),
         (["safari", "webb", "internet", "nätet", "sida", "sidan", "google", "sök på", "länk", "hemsida", "flik",
-          "nyheter", "väder", ".se", ".com", "öppettid"],
+          "nyheter", "väder", ".se", ".com", "öppettid",
+          "web", "website", "search for", "look up", "news", "weather", "tab", "page", "online"],
          ["open_website", "web_search", "read_webpage", "list_safari_tabs"]),
-        (["kontakt", "nummer", "telefon", "ring", "adress"], ["find_contact"]),
-        (["musik", "spela", "låt", "pausa", "paus", "nästa", "föregående", "artist", "album", "spellista"], ["music"]),
+        (["kontakt", "nummer", "telefon", "ring", "adress", "contact", "phone", "call", "number"], ["find_contact"]),
+        (["musik", "spela", "låt", "pausa", "paus", "nästa", "föregående", "artist", "album", "spellista", "music", "play", "song", "pause", "next", "previous", "playlist"], ["music"]),
         (["kalender", "påminn", "boka", "möte", "schema", "imorgon", "i morgon", "idag", "i dag", "vecka", "klockan",
-          "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag", "datum", "händelse", "tid "],
+          "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag", "datum", "händelse", "tid ",
+          "calendar", "remind", "book", "meeting", "schedule", "tomorrow", "today", "week", "o'clock", "monday", "tuesday",
+          "wednesday", "thursday", "friday", "saturday", "sunday", "date", "event", "appointment"],
          ["add_schedule", "list_calendar", "delete_event"]),
         (["fil", "mapp", "dokument", "skrivbord", "nedladd", "hämtade", "släng", "papperskorg", "radera", "ta bort",
-          "hitta", "pdf", "bild", "foto", "ordna", "flytta", "öppna"],
+          "hitta", "pdf", "bild", "foto", "ordna", "flytta", "öppna",
+          "file", "folder", "document", "desktop", "download", "trash", "delete", "find", "photo", "move", "open"],
          ["find_file", "open_file", "list_folder", "create_folder", "move_to_trash"]),
         (["program", "app", "klicka", "meny", "fönster", "skriv in", "skriv i", "tryck", "knapp", "inställning", "safari",
-          "musik", "spotify", "finder", "systeminställningar", "sök efter", "spela", "öppna"],
+          "musik", "spotify", "finder", "systeminställningar", "sök efter", "spela", "öppna",
+          "click", "menu", "window", "type", "button", "settings"],
          ["look_at_app", "click_in_app", "type_in_app", "use_menu"]),
-        (["anteckning", "notera", "skriv ner", "lapp"], ["create_note"]),
-        (["glöm", "minne", "minns"], ["forget"]),
-        (["version", "uppdater", "inloggning", "när datorn startar", "tillstånd", "behörighet", "åtkomst", "tillgång"],
+        (["anteckning", "notera", "skriv ner", "lapp", "note", "write down"], ["create_note"]),
+        (["glöm", "minne", "minns", "forget", "memory"], ["forget"]),
+        (["version", "uppdater", "inloggning", "när datorn startar", "tillstånd", "behörighet", "åtkomst", "tillgång",
+          "update", "login", "permission", "access"],
          ["start_at_login", "grant_permissions", "check_for_updates", "install_update", "app_version"]),
-        (["nya program", "nytt program", "sluta fråga", "fråga om"], ["new_app_questions"]),
-        (["avinstallera", "ta bort dig", "radera dig", "ta bort sai", "radera sai"], ["uninstall_sai"]),
+        (["nya program", "nytt program", "sluta fråga", "fråga om", "new app", "stop asking"], ["new_app_questions"]),
+        (["avinstallera", "ta bort dig", "radera dig", "ta bort sai", "radera sai", "uninstall", "remove yourself"], ["uninstall_sai"]),
+        (["språk", "engelska", "svenska", "english", "swedish", "language", "röst", "voice", "manlig", "kvinnlig",
+          "mansröst", "kvinnoröst", "prata", "speak"], ["set_language", "set_voice"]),
     ]
     /// Alltid med: billiga och ofta användbara.
     private static let base = ["current_time", "open_app", "search_knowledge", "remember"]

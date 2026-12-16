@@ -4,14 +4,21 @@ import Foundation
 /// kort stund, så att man kan fortsätta samtalet utan att säga "SAI" igen.
 enum WakeWord {
     /// Hur taligenkänningen kan skriva "SAI" (den hjälps också på traven med contextualStrings).
-    static let spellings: Set<String> = ["sai", "saj", "sajj", "sei", "say", "saï", "sae"]
+    static var spellings: Set<String> {
+        // På engelska är "say" ett vanligt ord och räknas inte överallt.
+        Prefs.language == .en ? ["sai", "saj", "saï", "sci"] : ["sai", "saj", "sajj", "sei", "say", "saï", "sae"]
+    }
 
     /// Så hör Apples taligenkänning ofta "SAI" (uppmätt med --transcribe). De är vanliga ord, så de
     /// räknas bara när de kommer först, eventuellt efter "hej".
-    static let misheard: Set<String> = ["sa", "siri", "sari", "sally", "salig", "sorry", "sajt", "sigh", "psy", "zai", "thai", "tai"]
+    static var misheard: Set<String> {
+        Prefs.language == .en ? ["sigh", "psy", "psi", "say", "side", "sy", "thai", "tai", "zai", "siri", "sky", "sci-fi"]
+                              : ["sa", "siri", "sari", "sally", "salig", "sorry", "sajt", "sigh", "psy", "zai", "thai", "tai"]
+    }
 
     /// Ord som gärna sägs före väckningsordet och inte hör till själva frågan.
-    private static let greetings: Set<String> = ["hej", "hallå", "okej", "ok", "du", "hörru", "hörrudu", "kära"]
+    private static let greetings: Set<String> = ["hej", "hallå", "okej", "ok", "du", "hörru", "hörrudu", "kära",
+                                                 "hey", "hi", "hello", "okay", "oh", "dear"]
 
     /// Delar upp det som sades: sades "SAI", och vad är resten?
     /// "Hej SAI, vad är klockan?" -> (true, "vad är klockan?")
@@ -43,12 +50,15 @@ enum WakeWord {
     static func isHelpCall(_ text: String) -> Bool {
         var phrase = text.lowercased().components(separatedBy: CharacterSet.letters.inverted)
             .filter { !$0.isEmpty }.joined(separator: " ")
-        for tail in [" med en sak", " med något", " en sak", " nu", " tack", " är du snäll", " lite"] where phrase.hasSuffix(tail) {
+        for tail in [" med en sak", " med något", " en sak", " nu", " tack", " är du snäll", " lite",
+                     " with something", " please", " now"] where phrase.hasSuffix(tail) {
             phrase = String(phrase.dropLast(tail.count))
         }
         return ["jag behöver din hjälp", "jag behöver hjälp", "behöver din hjälp", "jag behöver dig",
                 "kan du hjälpa mig", "kan du hjälpa till", "hjälp mig", "hjälp", "är du där", "hallå",
-                "hör du mig", "jag vill ha hjälp", "du"].contains(phrase)
+                "hör du mig", "jag vill ha hjälp", "du",
+                "i need your help", "i need help", "i need you", "can you help me", "help me", "help",
+                "are you there", "hello", "can you hear me", "i want some help"].contains(phrase)
     }
 
     private static func normalized(_ word: String) -> String {
@@ -60,7 +70,10 @@ enum WakeWord {
         let words = text.lowercased().components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty }
         guard !words.isEmpty, words.count <= 5 else { return false }
         let filler: Set<String> = ["tack", "tackar", "tusen", "så", "mycket", "okej", "ok", "bra", "toppen", "perfekt",
-                                   "jättebra", "snällt", "schyst", "schysst", "då", "för", "hjälpen", "det"]
-        return words.contains(where: { $0.hasPrefix("tack") }) && words.allSatisfy { filler.contains($0) }
+                                   "jättebra", "snällt", "schyst", "schysst", "då", "för", "hjälpen", "det",
+                                   "thank", "thanks", "you", "much", "very", "great", "okay", "cheers", "a", "lot",
+                                   "that", "s", "good", "the", "help", "perfect", "awesome"]
+        return words.contains(where: { $0.hasPrefix("tack") || $0.hasPrefix("thank") || $0 == "cheers" })
+            && words.allSatisfy { filler.contains($0) }
     }
 }

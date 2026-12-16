@@ -17,7 +17,7 @@ final class Ears {
     /// Avslutar en pågående lyssning, så att en viktigare kan ta över mikrofonen.
     func stopListening() { activeState()?.update(text: nil, final: true) }
 
-    init?(locale: Locale = Locale(identifier: "sv-SE")) {
+    init?(locale: Locale = Prefs.language.speechLocale) {
         guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else { return nil }
         self.recognizer = recognizer
     }

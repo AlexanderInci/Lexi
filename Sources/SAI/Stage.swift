@@ -11,7 +11,7 @@ enum StageMode: String {
     var label: String {
         switch self {
         case .starting: return "STARTAR"
-        case .waiting: return "SÄG ”SAI”"
+        case .waiting: return L("SÄG ”SAI”", "SAY ”SAI”")
         case .listening: return "LYSSNAR"
         case .hearing: return "HÖR DIG"
         case .thinking: return "TÄNKER"
@@ -161,6 +161,25 @@ final class StageController: NSObject, NSMenuDelegate {
     @objc private func quit() { NSApp.terminate(nil) }
     @objc private func uninstall() { Uninstall.fromMenu() }
 
+    @objc private func chooseLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let lang = Lang(rawValue: raw), lang != Prefs.language else { return }
+        switchFromMenu { Prefs.change(language: lang) }
+    }
+
+    @objc private func chooseVoice(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let gender = Gender(rawValue: raw), gender != Prefs.gender else { return }
+        switchFromMenu { Prefs.change(gender: gender) }
+    }
+
+    /// Hämtar rösten om den saknas (kan ta en halv minut) och startar sedan om SAI.
+    private func switchFromMenu(_ change: @escaping @Sendable () -> String) {
+        Task.detached {
+            let message = change()
+            print("SAI: \(message)")
+            Prefs.restart()
+        }
+    }
+
     private func build() {
         let frame = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let window = StageWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -184,15 +203,34 @@ final class StageController: NSObject, NSMenuDelegate {
         let version = menu.addItem(withTitle: "SAI version \(Release.current)", action: nil, keyEquivalent: "")
         version.isEnabled = false
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Visa SAI", action: #selector(showFromMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("Visa SAI", "Show SAI"), action: #selector(showFromMenu), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        let login = menu.addItem(withTitle: "Starta SAI vid inloggning", action: #selector(toggleLogin), keyEquivalent: "")
+        // Språk och röst: en bock vid det valda. Ett byte startar om SAI.
+        let languageMenu = NSMenu()
+        for lang in Lang.allCases {
+            let entry = languageMenu.addItem(withTitle: lang == .sv ? "Svenska" : "English", action: #selector(chooseLanguage(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = lang.rawValue
+            entry.state = Prefs.language == lang ? .on : .off
+        }
+        menu.addItem(withTitle: L("Språk", "Language"), action: nil, keyEquivalent: "").submenu = languageMenu
+        let voiceMenu = NSMenu()
+        for gender in Gender.allCases {
+            let title = gender == .female ? L("Kvinnlig röst", "Female voice") : L("Manlig röst", "Male voice")
+            let entry = voiceMenu.addItem(withTitle: title, action: #selector(chooseVoice(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = gender.rawValue
+            entry.state = Prefs.gender == gender ? .on : .off
+        }
+        menu.addItem(withTitle: L("Röst", "Voice"), action: nil, keyEquivalent: "").submenu = voiceMenu
+        menu.addItem(.separator())
+        let login = menu.addItem(withTitle: L("Starta SAI vid inloggning", "Open SAI at login"), action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         loginMenuItem = login
-        menu.addItem(withTitle: "Visa loggen", action: #selector(openLog), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("Visa loggen", "Show log"), action: #selector(openLog), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Avinstallera SAI…", action: #selector(uninstall), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Avsluta SAI", action: #selector(quit), keyEquivalent: "q").target = self
+        menu.addItem(withTitle: L("Avinstallera SAI…", "Uninstall SAI…"), action: #selector(uninstall), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L("Avsluta SAI", "Quit SAI"), action: #selector(quit), keyEquivalent: "q").target = self
         item.menu = menu
         statusItem = item
     }
