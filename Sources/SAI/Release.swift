@@ -6,11 +6,12 @@ import Foundation
 /// Ny version: höj `current` och `build`, och lägg till en rad överst i `notes`
 /// med en kort mening som Lexi kan säga högt.
 enum Release {
-    static let current = "0.6"
-    static let build = 11
+    static let current = "0.7"
+    static let build = 12
 
     /// Nyheter per version, nyast först. Skrivs för att läsas upp.
     static let notes: [(version: String, spoken: String)] = [
+        ("0.7", "Jag heter Lexi nu, och du kan säga mitt namn var som helst i meningen. Jag lär mig känna igen din röst. Jag kan också hjälpa elever i årskurs ett till nio: jag visar uträkningar steg för steg på en tavla, ger övningar och berättar vad man ska kunna enligt Skolverket. På datorer med mindre än 32 gigabyte minne har jag fått en ny, snabbare hjärna för svåra frågor."),
         ("0.6", "Nu kan du välja mellan en kvinnlig och en manlig röst, och jag kan prata engelska. Välj under Språk och Röst i menyraden, eller säg till exempel: Lexi, byt till en manlig röst."),
         ("0.5.1", "Nu kan du avinstallera mig ordentligt. Säg Lexi, avinstallera dig, eller välj Avinstallera Lexi i menyraden, så tar jag bort alla mina tillstånd."),
         ("0.5", "Jag kan nu läsa och ändra din kalender, söka på webben i Safari, slå upp kontakter och spela musik. Svåra frågor tänker jag igenom med en större hjärna. När du öppnar ett nytt program frågar jag om jag får styra det, och jag förstår programnamn bättre."),
