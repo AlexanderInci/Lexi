@@ -109,6 +109,9 @@ https://huggingface.co/yeagersthlm/piper-voice-sv-alma. nst är CC0. lisa anger 
   skrivs inte ens i loggen. Efter ett svar är Sai vaken i cirka 10 sekunder, så att du kan fortsätta utan namnet.
 - "Sai" ensamt eller "Sai, jag behöver din hjälp" ger svaret "Med vadå?".
 - "Tack" avslutar samtalet utan svar. "Hoppa över" eller "avbryt" lägger ner en påbörjad uppgift.
+- Medan Sai tänker eller arbetar lyssnar den efter "Sai, avbryt" (eller stopp, sluta, avsluta) och slutar direkt.
+  Ett program som inte svarar får högst 30 sekunder, och en uppgift högst 90 sekunder (`Interrupt.swift`).
+- Loggen visar även tal som inte uppfattades som namnet, som `(hörde, inte till Sai: …)`. Det stannar på datorn.
 - Apples taligenkänning hör ofta "Sai" som Siri, Sari, Sally eller Sorry. De räknas också, men bara först i meningen
   (`WakeWord.swift`). Se vad taligenkänningen hör i en ljudfil med `SAI --transcribe fil.aiff`.
 

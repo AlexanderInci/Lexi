@@ -174,10 +174,14 @@ final class Agent {
 
         var calls = Set<String>()
         for _ in 0..<maxSteps {
+            // "Sai, avbryt" eller för lång tid: sluta tyst, huvudslingan säger vad som hände.
+            if Interrupt.requested || Task.isCancelled { return }
             let raw: String
             do {
                 raw = try await brain.next(system: systemPrompt, conversation: history.joined(separator: "\n"))
+                if Interrupt.requested || Task.isCancelled { return }
             } catch {
+                if Interrupt.requested || Task.isCancelled { return }
                 speak("Något gick fel i mitt tänkande. \(error.localizedDescription)")
                 return
             }
@@ -199,6 +203,7 @@ final class Agent {
                 calls.insert(call)
                 history.append("Sai använder \(name) med \(args)")
                 let (result, succeeded) = await run(name, args)
+                if Interrupt.requested { return }
                 if result.hasPrefix(Agent.askPrefix) {
                     // Något saknas som bara användaren vet: fråga direkt.
                     let question = String(result.dropFirst(Agent.askPrefix.count))
@@ -274,6 +279,9 @@ final class Agent {
             return ("Misslyckades: \(error.localizedDescription)", false)
         }
     }
+
+    /// Efter ett avbrott: släpp den halvfärdiga uppgiften.
+    func forgetTask() { history.removeAll() }
 
     private func trimHistory() {
         if history.count > 30 { history.removeFirst(history.count - 30) }

@@ -6,6 +6,16 @@ import Speech
 final class Ears {
     private let recognizer: SFSpeechRecognizer
     private let engine = AVAudioEngine()
+    private let lock = NSLock()
+    private var active: ListenState?
+    private var priorityWaiting = 0
+
+    private func activeState() -> ListenState? { lock.lock(); defer { lock.unlock() }; return active }
+    private func setActive(_ state: ListenState?) { lock.lock(); active = state; lock.unlock() }
+    private func changePriority(_ delta: Int) { lock.lock(); priorityWaiting += delta; lock.unlock() }
+    private func priorityPending() -> Bool { lock.lock(); defer { lock.unlock() }; return priorityWaiting > 0 }
+    /// Avslutar en pågående lyssning, så att en viktigare kan ta över mikrofonen.
+    func stopListening() { activeState()?.update(text: nil, final: true) }
 
     init?(locale: Locale = Locale(identifier: "sv-SE")) {
         guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else { return nil }
@@ -24,7 +34,22 @@ final class Ears {
 
     /// Lyssnar tills användaren gör en paus och returnerar det som sades.
     /// Returnerar en tom sträng om ingen pratade.
-    func listen(pause: TimeInterval = 1.2, idleLimit: TimeInterval = 45, maxDuration: TimeInterval = 30) async throws -> String {
+    /// showOnStage: false för avbrottslyssnaren, som inte ska synas i animationen.
+    /// yielding: true betyder att lyssningen viker undan för en vanlig lyssning (t.ex. en ja/nej-fråga).
+    func listen(pause: TimeInterval = 1.2, idleLimit: TimeInterval = 45, maxDuration: TimeInterval = 30,
+                showOnStage: Bool = true, yielding: Bool = false) async throws -> String {
+        // Bara en lyssning åt gången.
+        if yielding {
+            while activeState() != nil || priorityPending() { try await Task.sleep(nanoseconds: 50_000_000) }
+        } else {
+            changePriority(1)
+            stopListening()
+            while activeState() != nil { try? await Task.sleep(nanoseconds: 20_000_000) }
+            changePriority(-1)
+        }
+        let state = ListenState()
+        setActive(state)
+        defer { setActive(nil) }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.contextualStrings = ["Sai", "Saj"]  // hjälper taligenkänningen att höra väckningsordet
@@ -37,7 +62,7 @@ final class Ears {
         input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
             request.append(buffer)
             // Ljudnivån till animationen.
-            if let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 {
+            if showOnStage, let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 {
                 var sum: Float = 0
                 for i in 0..<Int(buffer.frameLength) { sum += samples[i] * samples[i] }
                 Stage.shared.setLevel(Stage.level(fromRMS: (sum / Float(buffer.frameLength)).squareRoot()))
@@ -46,7 +71,6 @@ final class Ears {
         engine.prepare()
         try engine.start()
 
-        let state = ListenState()
         let task = recognizer.recognitionTask(with: request) { result, error in
             if let result {
                 // Om bästa gissningen missar namnet men en annan gissning har det, välj den.
@@ -56,15 +80,23 @@ final class Ears {
                     text = other.formattedString
                 }
                 state.update(text: text, final: result.isFinal)
-                Stage.shared.hearing(text)
+                if showOnStage { Stage.shared.hearing(text) }
             } else if error != nil {
                 state.update(text: nil, final: true)
             }
         }
 
+        defer {
+            request.endAudio()
+            task.cancel()
+            engine.stop()
+            input.removeTap(onBus: 0)
+            if showOnStage { Stage.shared.setLevel(0) }
+        }
         let start = Date()
         while true {
-            try await Task.sleep(nanoseconds: 100_000_000)
+            if Task.isCancelled { return "" }
+            try? await Task.sleep(nanoseconds: 100_000_000)
             let snapshot = state.snapshot()
             let now = Date()
             if snapshot.final { break }
@@ -76,11 +108,6 @@ final class Ears {
             }
         }
 
-        request.endAudio()
-        task.cancel()
-        engine.stop()
-        input.removeTap(onBus: 0)
-        Stage.shared.setLevel(0)
         return state.snapshot().text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

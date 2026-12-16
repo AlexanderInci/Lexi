@@ -234,8 +234,23 @@ struct Hands {
         process.standardOutput = output
         process.standardError = errors
         try process.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        // Läs utdata medan skriptet körs, så att det inte fastnar på en full buffert.
+        let collected = OutputBox()
+        let reader = Thread { collected.set(output.fileHandleForReading.readDataToEndOfFile()) }
+        reader.start()
+        // Ett program som inte svarar, eller en tillståndsfråga som ingen besvarar, får inte låsa Sai.
+        let deadline = Date().addingTimeInterval(30)
+        while process.isRunning {
+            if Interrupt.requested || Date() > deadline {
+                process.terminate()
+                process.waitUntilExit()
+                if Interrupt.requested { throw ToolError("Avbrutet.") }
+                throw ToolError("Programmet svarade inte i tid. Om macOS frågar om jag får styra det, svara på frågan och be mig igen.")
+            }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        while !collected.done { Thread.sleep(forTimeInterval: 0.01) }
+        let data = collected.data
         guard process.terminationStatus == 0 else {
             let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             print("  [osascript] \(message.trimmingCharacters(in: .whitespacesAndNewlines))")
@@ -245,6 +260,15 @@ struct Hands {
             throw ToolError("Det gick inte att göra det i programmet.")
         }
         return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private final class OutputBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored = Data()
+        private var finished = false
+        func set(_ data: Data) { lock.lock(); stored = data; finished = true; lock.unlock() }
+        var done: Bool { lock.lock(); defer { lock.unlock() }; return finished }
+        var data: Data { lock.lock(); defer { lock.unlock() }; return stored }
     }
 
     static func require(_ args: [String: String], _ key: String) throws -> String {

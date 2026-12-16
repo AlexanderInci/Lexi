@@ -178,8 +178,12 @@ func voiceLoop() async {
             continue
         }
         let (called, rest) = WakeWord.split(heard)
-        // Utan "Sai" och utan pågående samtal: inte till Sai. Skrivs inte ens i loggen.
-        if !called && !awake { continue }
+        // Utan "Sai" och utan pågående samtal: inte till Sai. Skrivs bara i den lokala loggen,
+        // så att man kan se vad taligenkänningen gjorde av namnet. Skickas aldrig till hjärnan.
+        if !called && !awake {
+            print("  (hörde, inte till Sai: \(heard))")
+            continue
+        }
         let command = called ? rest : heard
         print("Du: \(heard)")
         if command.isEmpty {
@@ -200,7 +204,43 @@ func voiceLoop() async {
             exit(0)
         }
         Stage.shared.set(.thinking)
-        await agent.handle(command)
+        Interrupt.reset()
+        let work = Task { await agent.handle(command) }
+        // Medan Sai tänker och arbetar: lyssna efter "Sai, avbryt" och håll koll på tiden.
+        let watcher = Task {
+            let started = Date()
+            while !Task.isCancelled {
+                if Date().timeIntervalSince(started) > Interrupt.taskLimit {
+                    Interrupt.request(.timeout)
+                    work.cancel()
+                    return
+                }
+                let said = (try? await ears.listen(pause: 0.8, idleLimit: 3, maxDuration: 8,
+                                                   showOnStage: false, yielding: true)) ?? ""
+                if Task.isCancelled { return }
+                let (called, rest) = WakeWord.split(said)
+                if called, Agent.isCancel(rest) || rest.lowercased().contains("avsluta") {
+                    print("Du: \(said)")
+                    Interrupt.request(.user)
+                    work.cancel()
+                    return
+                }
+            }
+        }
+        await work.value
+        watcher.cancel()
+        await watcher.value
+        switch Interrupt.current {
+        case .user:
+            agent.forgetTask()
+            voice.say("Okej, jag avbryter.")
+        case .timeout:
+            agent.forgetTask()
+            voice.say("Det tog för lång tid, så jag avbröt. Försök gärna igen, kanske på ett enklare sätt.")
+        case nil:
+            break
+        }
+        Interrupt.reset()
         // Program som Sai använde kan ha tagit tangentbordet: ta tillbaka det.
         StageController.refocusSoon()
         awake = true
