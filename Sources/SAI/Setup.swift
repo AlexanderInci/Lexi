@@ -52,11 +52,11 @@ enum Setup {
         defer { StageController.setVisible(true) }
 
         if firstTime {
-            voice.say(L("Välkommen till Lexi. För att kunna arbeta i alla dina program behöver jag full åtkomst till dem. Vi tar alla tillstånd nu i en följd, så behöver du aldrig göra det igen. Det tar ett par minuter.", "Welcome to Lexi. To work in all your apps I need full access to them. We'll go through every permission now, in one go, so you never have to do it again. It takes a couple of minutes."))
+            voice.say(L("Välkommen! Jag behöver några tillstånd, det tar en minut.", "Welcome! I need a few permissions, it takes a minute."))
         } else {
-            voice.say(L("macOS har glömt några av mina tillstånd. Vi tar dem nu, det går snabbt.", "macOS has forgotten some of my permissions. Let's set them again now, it's quick."))
+            voice.say(L("Jag behöver några tillstånd igen.", "I need a few permissions again."))
         }
-        voice.say(L("När en fråga dyker upp klickar du Tillåt eller OK. När ett fönster öppnas slår du på reglaget för Lexi.", "When a question pops up, click Allow or OK. When a window opens, turn on the switch for Lexi."))
+        voice.say(L("Klicka Tillåt, eller slå på Lexi.", "Click Allow, or turn on Lexi."))
 
         // 1. Mikrofon och taligenkänning: utan dem hör Lexi ingenting.
         if todo.contains(.hearing) {
@@ -68,12 +68,12 @@ enum Setup {
                 let speechOK = SFSpeechRecognizer.authorizationStatus() == .authorized
                 print("  (mikrofon: \(micOK ? "ja" : "nej"), taligenkänning: \(speechOK ? "ja" : "nej"))")
                 if !micOK {
-                    voice.say(L("Jag får inte använda mikrofonen. Slå på Lexi under Mikrofon i fönstret jag öppnar.", "I'm not allowed to use the microphone. Turn on Lexi under Microphone in the window I'm opening."))
+                    voice.say(L("Slå på Lexi under Mikrofon.", "Turn on Lexi under Microphone."))
                     open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
                     _ = await waitFor(seconds: 90) { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
                 }
                 if !speechOK {
-                    voice.say(L("Jag får inte använda taligenkänningen. Slå på Lexi under Taligenkänning i fönstret jag öppnar.", "I'm not allowed to use speech recognition. Turn on Lexi under Speech Recognition in the window I'm opening."))
+                    voice.say(L("Slå på Lexi under Taligenkänning.", "Turn on Lexi under Speech Recognition."))
                     open("x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition")
                     _ = await waitFor(seconds: 90) { SFSpeechRecognizer.authorizationStatus() == .authorized }
                 }
@@ -82,18 +82,18 @@ enum Setup {
 
         // 2. Mappen Dokument: där ligger Lexi:s minne och schema.
         if todo.contains(.documents) {
-            voice.say(L("Nu mappen Dokument, där jag sparar mitt minne om dig. Klicka Tillåt.", "Now the Documents folder, where I keep my memory of you. Click Allow."))
+            voice.say(L("Mappen Dokument.", "The Documents folder."))
             _ = canReadDocuments()  // läsförsöket får macOS att fråga
             let granted = await waitFor(seconds: 60) { canReadDocuments() }
             try? SAIFolders.create()
-            voice.say(granted ? L("Tack, nu kommer jag åt mitt minne.", "Thanks, now I can reach my memory.") : L("Jag går vidare. Utan mappen Dokument kan jag inte minnas något, men full diskåtkomst löser det också.", "I'll move on. Without the Documents folder I can't remember anything, but Full Disk Access solves that too."))
+            voice.say(granted ? L("Tack.", "Thanks.") : L("Okej.", "Okay."))
         }
 
         // Kontakter: för att hitta mejladresser och nummer.
         if todo.contains(.contacts) {
-            voice.say(L("Nu kontakterna, så att jag hittar mejladresser och telefonnummer.", "Now your contacts, so I can find email addresses and phone numbers."))
+            voice.say(L("Kontakterna.", "Contacts."))
             let granted = await Task.detached { MacApps.Contacts.requestAccess() }.value
-            voice.say(granted ? L("Kontakterna är klara.", "Contacts are done.") : L("Okej, då frågar jag dig efter adresser i stället.", "Okay, then I'll ask you for addresses instead."))
+            voice.say(granted ? L("Tack.", "Thanks.") : L("Okej.", "Okay."))
         }
 
         // Påminnelser och Bilder: full åtkomst, läsa och ändra.
@@ -101,38 +101,38 @@ enum Setup {
             let granted = await withCheckedContinuation { continuation in
                 EKEventStore().requestFullAccessToReminders { ok, _ in continuation.resume(returning: ok) }
             }
-            voice.say(granted ? L("Påminnelserna är klara.", "Reminders are done.") : L("Okej, då rör jag inte dina påminnelser.", "Okay, I won't touch your reminders."))
+            voice.say(granted ? L("Tack.", "Thanks.") : L("Okej.", "Okay."))
         }
         if todo.contains(.photos) {
             let status = await withCheckedContinuation { continuation in
                 PHPhotoLibrary.requestAuthorization(for: .readWrite) { continuation.resume(returning: $0) }
             }
-            voice.say(status == .authorized ? L("Bilderna är klara.", "Photos are done.") : L("Okej, då rör jag inte dina bilder.", "Okay, I won't touch your photos."))
+            voice.say(status == .authorized ? L("Tack.", "Thanks.") : L("Okej.", "Okay."))
         }
 
         // 3. Kalender: full åtkomst, så att Lexi kan läsa, lägga till och ta bort händelser.
         if todo.contains(.calendar) {
-            voice.say(L("Nu kalendern, så att jag kan se dina möten och boka nya.", "Now the calendar, so I can see your meetings and book new ones."))
+            voice.say(L("Kalendern.", "The calendar."))
             let granted = await Task.detached { CalendarAccess.requestFullAccess() }.value
-            voice.say(granted ? L("Kalendern är klar.", "The calendar is done.") : L("Okej, då rör jag inte din kalender.", "Okay, I won't touch your calendar."))
+            voice.say(granted ? L("Tack.", "Thanks.") : L("Okej.", "Okay."))
         }
 
         // 3. Tillgänglighet: ett reglage för att läsa, klicka och skriva i alla program.
         if todo.contains(.accessibility) {
-            voice.say(L("Nu tillgänglighet. Det är ett enda reglage, och det gäller alla dina program.", "Now Accessibility. It's a single switch, and it covers all your apps."))
+            voice.say(L("Tillgänglighet: slå på Lexi.", "Accessibility: turn on Lexi."))
             _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
             open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
             let granted = await waitFor(seconds: 120) { AXIsProcessTrusted() }
-            voice.say(granted ? L("Tack, nu kan jag arbeta i alla dina program.", "Thanks, now I can work in all your apps.") : L("Jag går vidare. Du kan slå på tillgänglighet senare.", "I'll move on. You can turn on Accessibility later."))
+            voice.say(granted ? L("Tack.", "Thanks.") : L("Okej.", "Okay."))
         }
 
         // 4. Full diskåtkomst: ett reglage för alla filer och systemmappar.
         if todo.contains(.files) {
-            voice.say(L("Nu full diskåtkomst. Det är också ett enda reglage, för alla dina filer och mappar. Om Lexi inte finns i listan, dra in Lexi från mappen Program som jag öppnar bredvid. Om macOS vill avsluta och öppna mig igen, säg ja till det, så fortsätter jag efteråt.", "Now Full Disk Access. It's also a single switch, for all your files and folders. If Lexi isn't in the list, drag Lexi in from the Applications folder I'm opening next to it. If macOS wants to quit and reopen me, say yes, and I'll carry on afterwards."))
+            voice.say(L("Full diskåtkomst: slå på Lexi. Saknas jag i listan, dra in mig från Program.", "Full Disk Access: turn on Lexi. If I'm not in the list, drag me in from Applications."))
             open("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
             await MainActor.run { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
             let granted = await waitFor(seconds: 180) { hasFullDiskAccess() }
-            voice.say(granted ? L("Tack, nu kommer jag åt alla dina filer.", "Thanks, now I can reach all your files.") : L("Jag går vidare. Ibland gäller full diskåtkomst först när jag har startats om.", "I'll move on. Sometimes Full Disk Access only takes effect after I've restarted."))
+            voice.say(granted ? L("Tack.", "Thanks.") : L("Okej.", "Okay."))
         }
 
         // 5. Program som Lexi styr med AppleScript: macOS frågar en gång per program.
@@ -140,11 +140,11 @@ enum Setup {
         if !apps.isEmpty {
             let names = apps.map(\.name)
             let list = names.count > 1 ? names.dropLast().joined(separator: ", ") + L(" och ", " and ") + names.last! : names[0]
-            voice.say(L("Sist frågar macOS om jag får använda \(list). Klicka OK på varje fråga.", "Finally macOS will ask whether I may use \(list). Click OK on each question."))
+            voice.say(L("Sist \(list). Klicka OK.", "Last, \(list). Click OK."))
             for app in apps {
                 let status = await askAutomation(bundle: app.bundle)
                 if status == .denied {
-                    voice.say(L("Jag fick inte använda \(app.name), så jag kan inte \(app.why). Det går att ändra under Integritet och säkerhet, Automatisering.", "I wasn't allowed to use \(app.name). You can change that under Privacy and Security, Automation."))
+                    voice.say(L("Okej, inte \(app.name).", "Okay, not \(app.name)."))
                 }
             }
         }
@@ -153,10 +153,10 @@ enum Setup {
         let left = missing(includeScripts: true)
         if left.isEmpty {
             voice.say(firstTime
-                ? L("Klart, nu har jag allt jag behöver. Nämn mitt namn när du behöver mig, till exempel: Vad är klockan, Lexi?", "Done, now I have everything I need. Mention my name when you need me, for example: What time is it, Lexi?")
-                : L("Klart, nu har jag allt igen.", "Done, I have everything again."))
+                ? L("Klart!", "Done!")
+                : L("Klart!", "Done!"))
         } else {
-            voice.say(L("Klart. Det som saknas kan du slå på senare, eller säga Lexi, ge dig tillstånd, så tar vi det igen.", "Done. You can turn on what's missing later, or say: Lexi, grant permissions, and we'll do it again."))
+            voice.say(L("Klart. Säg Lexi, ge dig tillstånd, om något saknas.", "Done. Say: Lexi, grant permissions, if anything is missing."))
         }
     }
 
