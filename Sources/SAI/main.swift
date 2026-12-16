@@ -141,10 +141,8 @@ func voiceLoop() async {
                           return isYes(answer)
                       })
 
-    voice.say(L("Hej, jag är Lexi.", "Hi, I'm Lexi."))
-
-    // Har Lexi uppdaterats sedan förra gången? Berätta vad som är nytt.
-    if let news = Release.updateAnnouncement() { voice.say(news) }
+    // En kort hälsning, även efter en uppdatering: nyheterna står i release-anteckningarna.
+    voice.say(L("Hej, jag är Lexi! Vad kan jag hjälpa dig med idag?", "Hi, I'm Lexi! What can I help you with today?"))
     Release.markRun()
 
     // Ny version på nätet? Högst en fråga per dygn.
