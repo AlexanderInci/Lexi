@@ -6,11 +6,12 @@ import Foundation
 /// Ny version: höj `current` och `build`, och lägg till en rad överst i `notes`
 /// med en kort mening som SAI kan säga högt.
 enum Release {
-    static let current = "0.4.2"
-    static let build = 7
+    static let current = "0.4.3"
+    static let build = 8
 
     /// Nyheter per version, nyast först. Skrivs för att läsas upp.
     static let notes: [(version: String, spoken: String)] = [
+        ("0.4.3", "Jag svarar snabbare, och jag kan leta i dina dokument och mejl när du frågar om något du har sparat. Fråga vad vet du om mig, så berättar jag vad jag minns."),
         ("0.4.2", "Jag tar alla tillstånd på en gång, och från och med nu minns macOS dem när jag uppdateras. Om något saknas, säg SAI, ge dig tillstånd."),
         ("0.4.1", "Du kan säga SAI, avbryt medan jag tänker eller arbetar, så slutar jag direkt. Jag fastnar inte längre om ett program inte svarar, och om en uppgift tar för lång tid säger jag till."),
         ("0.4", "Jag heter SAI, det står för Smart Artificiell Intelligens. Säg SAI när du behöver mig, annars lyssnar jag bara efter mitt namn. Jag skriver in möten och påminnelser i din kalender, och när du säger tack behöver jag inte svara. Jag kan också läsa, klicka, skriva och välja i menyer i dina andra program, om du ger mig tillgänglighet. Jag hör dig också igen, det fungerade inte i förra versionen."),
