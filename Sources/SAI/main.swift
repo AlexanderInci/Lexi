@@ -1,17 +1,18 @@
 import AppKit
 import Foundation
 import SwiftUI
+import Speech
 
-// SAI – Smart Artificiell Intelligens. Röststyrd, lokal och utan skrivgränssnitt.
+// Sai – Smart Artificiell Intelligens. Röststyrd, lokal och utan skrivgränssnitt.
 //
-//   SAI                      Röstläge: lyssnar, tänker, utför och svarar med rösten.
-//   SAI --test "mening"      Utvecklarläge: kör en mening utan mikrofon.
-//   SAI --mlx [modell-id]    Använd en öppen MLX-modell (standard: Gemma 4 E4B).
-//   SAI --rules              Använd regelhjärnan i stället för Apples modell.
-//   SAI --yes                Svara ja automatiskt på bekräftelser (bara i testläge).
-//   SAI --setup              Kör guiden för tillstånd igen.
-//   SAI --status             Visar vilka tillstånd SAI har.
-//   SAI --say "mening"       Läser bara upp meningen med SAI:s röst och avslutar.
+//   Sai                      Röstläge: lyssnar, tänker, utför och svarar med rösten.
+//   Sai --test "mening"      Utvecklarläge: kör en mening utan mikrofon.
+//   Sai --mlx [modell-id]    Använd en öppen MLX-modell (standard: Gemma 4 E4B).
+//   Sai --rules              Använd regelhjärnan i stället för Apples modell.
+//   Sai --yes                Svara ja automatiskt på bekräftelser (bara i testläge).
+//   Sai --setup              Kör guiden för tillstånd igen.
+//   Sai --status             Visar vilka tillstånd Sai har.
+//   Sai --say "mening"       Läser bara upp meningen med Sai:s röst och avslutar.
 
 // Skriv ut loggrader direkt, även när utskriften går till en fil.
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -35,7 +36,7 @@ if outputGoesNowhere() {
     freopen(log.path, "a", stdout)
     freopen(log.path, "a", stderr)
     setvbuf(stdout, nil, _IOLBF, 0)
-    print("\n— SAI startad \(Date().formatted()) —")
+    print("\n— Sai startad \(Date().formatted()) —")
 }
 
 let arguments = CommandLine.arguments
@@ -47,7 +48,7 @@ if arguments.contains("--status") {
 }
 let voice = Voice()
 if let index = arguments.firstIndex(of: "--say") {
-    voice.say(index + 1 < arguments.count ? arguments[index + 1] : "Hej, jag är SAI.")
+    voice.say(index + 1 < arguments.count ? arguments[index + 1] : "Hej, jag är Sai.")
     exit(0)
 }
 let hands = Hands()
@@ -79,31 +80,40 @@ func chooseBrain() async -> Brain {
     return AppleBrain()
 }
 
-let brain = await chooseBrain()
-print("Hjärna: \(brain.name)")
+// OBS: ingen await på översta nivån i den här filen. Då körs filen som vanlig synkron kod på
+// huvudtråden, och NSApplication.run() nedan blir huvudslingan på riktigt. Med en await här skulle
+// run() köras inuti ett jobb på huvudkön och blockera den: då når taligenkänningens svar aldrig fram.
 
 // Utvecklarläge: en mening utan mikrofon.
 if let index = arguments.firstIndex(of: "--test"), index + 1 < arguments.count {
+  Task.detached {
+    let brain = await chooseBrain()
+    print("Hjärna: \(brain.name)")
     let autoYes = arguments.contains("--yes")
     let agent = Agent(brain: brain, hands: hands,
-                      speak: { print("SAI: \($0)") },
+                      speak: { print("Sai: \($0)") },
                       confirm: { question in
-                          print("SAI: \(question) -> \(autoYes ? "ja" : "nej") (testläge)")
+                          print("Sai: \(question) -> \(autoYes ? "ja" : "nej") (testläge)")
                           return autoYes
                       })
     print("Du: \(arguments[index + 1])")
-    await agent.handle(arguments[index + 1])
+    let (called, rest) = WakeWord.split(arguments[index + 1])
+    await agent.handle(called && !rest.isEmpty ? rest : arguments[index + 1])
     exit(0)
+  }
+  dispatchMain()
 }
 
 // Röstläge: animationen tar över skärmen och röstslingan körs i bakgrunden,
-// så att animationen rör sig mjukt även när SAI tänker eller talar.
+// så att animationen rör sig mjukt även när Sai tänker eller talar.
 func voiceLoop() async {
+    let brain = await chooseBrain()
+    print("Hjärna: \(brain.name)")
     if !SAIFolders.setupDone || arguments.contains("--setup") {
         await Setup.run(voice: voice)
     }
     guard await Ears.requestAccess() else {
-        print("SAI behöver tillgång till mikrofon och taligenkänning.")
+        print("Sai behöver tillgång till mikrofon och taligenkänning.")
         print("Öppna Systeminställningar > Integritet och säkerhet och slå på det för appen du startade SAI från.")
         exit(1)
     }
@@ -117,14 +127,15 @@ func voiceLoop() async {
                       speak: { voice.say($0) },
                       confirm: { question in
                           voice.say(question)
+                          Stage.shared.set(.listening)
                           let answer = (try? await ears.listen(pause: 1.0, idleLimit: 8)) ?? ""
                           print("Du: \(answer)")
                           return isYes(answer)
                       })
 
-    voice.say("Hej, jag är SAI. Jag lyssnar.")
+    voice.say("Hej, jag är Sai. Säg Sai när du behöver mig.")
 
-    // Har SAI uppdaterats sedan förra gången? Berätta vad som är nytt.
+    // Har Sai uppdaterats sedan förra gången? Berätta vad som är nytt.
     if let news = Release.updateAnnouncement() { voice.say(news) }
     Release.markRun()
 
@@ -132,6 +143,7 @@ func voiceLoop() async {
     if Updater.feedURL != nil && Updater.isDue, let update = try? await Updater.check() {
         Updater.pending = update
         voice.say(Updater.question(for: update))
+        Stage.shared.set(.listening)
         let answer = (try? await ears.listen(pause: 1.0, idleLimit: 8)) ?? ""
         print("Du: \(answer)")
         voice.say(isYes(answer) ? Updater.install(update) : "Okej, jag frågar igen i morgon. Säg sök efter uppdateringar när du vill.")
@@ -141,6 +153,9 @@ func voiceLoop() async {
         voice.say("Missad påminnelse: \(item.text), \(Schedule.spoken(item.time)).")
     }
 
+    // Väckningsord: Sai gör bara något när användaren säger "Sai". Efter ett svar är Sai vaken
+    // i några sekunder, så att samtalet kan fortsätta utan att säga "Sai" igen.
+    var awake = false
     var announceListening = true
     while true {
         // Påminnelser kontrolleras mellan varje lyssning, minst var tjugonde sekund.
@@ -148,33 +163,84 @@ func voiceLoop() async {
             voice.say("Påminnelse: \(item.text).")
             announceListening = true
         }
-        if announceListening { print("… lyssnar"); announceListening = false }
+        if announceListening { print(awake ? "… lyssnar" : "… väntar på Sai"); announceListening = false }
+        Stage.shared.set(awake ? .listening : .waiting)
         let heard: String
         do {
-            heard = try await ears.listen(idleLimit: 20)
+            heard = try await ears.listen(idleLimit: awake ? 10 : 20)
         } catch {
             print("Kunde inte lyssna: \(error.localizedDescription)")
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             continue
         }
-        if heard.isEmpty { continue }
+        if heard.isEmpty {
+            if awake { awake = false; announceListening = true }  // ingen fortsatte: vänta på Sai igen
+            continue
+        }
+        let (called, rest) = WakeWord.split(heard)
+        // Utan "Sai" och utan pågående samtal: inte till Sai. Skrivs inte ens i loggen.
+        if !called && !awake { continue }
+        let command = called ? rest : heard
         print("Du: \(heard)")
+        if command.isEmpty {
+            voice.say("Med vadå?")
+            awake = true
+            announceListening = true
+            continue
+        }
+        if WakeWord.isThanks(command) {
+            awake = false  // "tack" avslutar samtalet, inget svar behövs
+            announceListening = true
+            continue
+        }
 
-        let lower = heard.lowercased()
+        let lower = command.lowercased()
         if lower.contains("hejdå") || lower.contains("hej då") || lower.contains("avsluta") {
             voice.say("Hej då!")
             exit(0)
         }
         Stage.shared.set(.thinking)
-        await agent.handle(heard)
-        // Program som SAI använde kan ha tagit tangentbordet: ta tillbaka det.
+        await agent.handle(command)
+        // Program som Sai använde kan ha tagit tangentbordet: ta tillbaka det.
         StageController.refocusSoon()
+        awake = true
         announceListening = true
     }
 }
 
+// Utvecklarläge: skriv ut vad taligenkänningen hör i ljudfiler (med alternativ) och avsluta.
+if let index = arguments.firstIndex(of: "--transcribe"), index + 1 < arguments.count {
+    let files = Array(arguments[(index + 1)...])
+    Task.detached {
+        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "sv-SE"))!
+        for file in files {
+            let request = SFSpeechURLRecognitionRequest(url: URL(fileURLWithPath: file))
+            request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+            request.contextualStrings = ["Sai"]
+            let text: String = await withCheckedContinuation { continuation in
+                var done = false
+                recognizer.recognitionTask(with: request) { result, error in
+                    guard !done else { return }
+                    if let result, result.isFinal {
+                        done = true
+                        let all = result.transcriptions.prefix(5).map(\.formattedString)
+                        continuation.resume(returning: all.joined(separator: "  |  "))
+                    } else if let error {
+                        done = true
+                        continuation.resume(returning: "fel: \(error.localizedDescription)")
+                    }
+                }
+            }
+            print("\((file as NSString).lastPathComponent): \(text)")
+        }
+        exit(0)
+    }
+    dispatchMain()
+}
+
 // Utvecklarläge: rita app-ikonen (1024 × 1024) till en PNG-fil och avsluta.
 if let index = arguments.firstIndex(of: "--icon-png"), index + 1 < arguments.count {
+  MainActor.assumeIsolated {
     let renderer = OrbRenderer(count: 520)
     renderer.sizeFactor = 0.27
     renderer.pointScale = 3.2
@@ -186,11 +252,13 @@ if let index = arguments.firstIndex(of: "--icon-png"), index + 1 < arguments.cou
         try? png.write(to: URL(fileURLWithPath: arguments[index + 1]))
         print("ritade ikonen")
     }
+  }
     exit(0)
 }
 
 // Utvecklarläge: rita animationen i alla lägen till PNG-filer och avsluta.
 if let index = arguments.firstIndex(of: "--stage-png"), index + 1 < arguments.count {
+  MainActor.assumeIsolated {
     let folder = URL(fileURLWithPath: arguments[index + 1])
     let shots: [(StageMode, String, String, Float)] = [
         (.listening, "", "", 0.1),
@@ -211,14 +279,14 @@ if let index = arguments.firstIndex(of: "--stage-png"), index + 1 < arguments.co
             print("ritade \(mode.rawValue)")
         }
     }
+  }
     exit(0)
 }
 
-// Efter en await fortsätter koden här inte nödvändigtvis på huvudtråden, men AppKit
-// visar bara fönster som skapas där. Därför körs allt som rör fönstret på MainActor.
-await MainActor.run {
+// Fönstret och appens huvudslinga på huvudtråden; röstslingan i bakgrunden.
+MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)
     StageController.shared.show()
 }
 Task.detached { await voiceLoop() }
-await MainActor.run { NSApplication.shared.run() }
+NSApplication.shared.run()

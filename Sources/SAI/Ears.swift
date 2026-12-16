@@ -27,6 +27,7 @@ final class Ears {
     func listen(pause: TimeInterval = 1.2, idleLimit: TimeInterval = 45, maxDuration: TimeInterval = 30) async throws -> String {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
+        request.contextualStrings = ["Sai", "Saj"]  // hjälper taligenkänningen att höra väckningsordet
         if recognizer.supportsOnDeviceRecognition {
             request.requiresOnDeviceRecognition = true  // inget ljud lämnar datorn
         }
@@ -42,15 +43,20 @@ final class Ears {
                 Stage.shared.setLevel(Stage.level(fromRMS: (sum / Float(buffer.frameLength)).squareRoot()))
             }
         }
-        Stage.shared.set(.listening)
         engine.prepare()
         try engine.start()
 
         let state = ListenState()
         let task = recognizer.recognitionTask(with: request) { result, error in
             if let result {
-                state.update(text: result.bestTranscription.formattedString, final: result.isFinal)
-                Stage.shared.hearing(result.bestTranscription.formattedString)
+                // Om bästa gissningen missar namnet men en annan gissning har det, välj den.
+                var text = result.bestTranscription.formattedString
+                if !WakeWord.contains(text),
+                   let other = result.transcriptions.first(where: { WakeWord.contains($0.formattedString) }) {
+                    text = other.formattedString
+                }
+                state.update(text: text, final: result.isFinal)
+                Stage.shared.hearing(text)
             } else if error != nil {
                 state.update(text: nil, final: true)
             }

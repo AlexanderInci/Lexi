@@ -1,16 +1,17 @@
 import Foundation
 
-/// SAI:s version och vad som är nytt. Den enda platsen där versionen bestäms:
+/// Sai:s version och vad som är nytt. Den enda platsen där versionen bestäms:
 /// start.sh läser `current` och `build` härifrån och skriver in dem i appens Info.plist.
 ///
 /// Ny version: höj `current` och `build`, och lägg till en rad överst i `notes`
-/// med en kort mening som SAI kan säga högt.
+/// med en kort mening som Sai kan säga högt.
 enum Release {
-    static let current = "0.3"
-    static let build = 3
+    static let current = "0.4"
+    static let build = 5
 
     /// Nyheter per version, nyast först. Skrivs för att läsas upp.
     static let notes: [(version: String, spoken: String)] = [
+        ("0.4", "Jag heter Sai, det står för Smart Artificiell Intelligens. Säg Sai när du behöver mig, annars lyssnar jag bara efter mitt namn. Jag skriver in möten och påminnelser i din kalender, och när du säger tack behöver jag inte svara. Jag kan också läsa, klicka, skriva och välja i menyer i dina andra program, om du ger mig tillgänglighet. Jag hör dig också igen, det fungerade inte i förra versionen."),
         ("0.3", "Jag har fått rösten Alma, en animation som tar över skärmen, och jag kan skicka, skriva och läsa mejl. Jag sparar bara minnen när du ber om det, och du kan säga hoppa över för att avbryta."),
         ("0.2", "Jag kan komma ihåg saker, påminna dig och ordna filer."),
     ]
@@ -27,7 +28,7 @@ enum Release {
         try? current.write(to: file, atomically: true, encoding: .utf8)
     }
 
-    /// Vad SAI ska säga om den har uppdaterats sedan förra starten, annars nil.
+    /// Vad Sai ska säga om den har uppdaterats sedan förra starten, annars nil.
     static func updateAnnouncement() -> String? {
         // Installationer från före versionsfilen fanns (0.2) har ingen fil men har gått igenom guiden.
         guard let previous = lastRun ?? (SAIFolders.setupDone ? "0.2" : nil),

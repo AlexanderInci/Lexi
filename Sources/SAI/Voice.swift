@@ -3,7 +3,7 @@ import CSherpaOnnx
 
 /// Rösten: läser upp svar med en Piper-röst som följer med i appen (körs lokalt via sherpa-onnx).
 /// Om Piper inte går att ladda används den bästa svenska systemrösten i stället.
-/// Rösten är alma (kvinnlig, CC BY 4.0). Byt röst genom att ersätta mappen Sources/SAI/Resources/piper (andra röster finns i Vendor/voices).
+/// Rösten är alma (kvinnlig, CC BY 4.0). Byt röst genom att ersätta mappen Sources/Sai/Resources/piper (andra röster finns i Vendor/voices).
 struct Voice {
     private let speaker: Speaker
 
@@ -16,7 +16,7 @@ struct Voice {
     }
 
     func say(_ text: String) {
-        print("SAI: \(text)")
+        print("Sai: \(text)")
         Stage.shared.speaking(text)
         speaker.speak(text)
         Stage.shared.setLevel(0)
@@ -106,7 +106,7 @@ private final class PiperSpeaker: Speaker {
             return min(1, (sum / Float(end - start)).squareRoot() * 4)
         }
 
-        // Vänta tills ljudet har spelats klart, så att SAI inte hör sig själv.
+        // Vänta tills ljudet har spelats klart, så att Sai inte hör sig själv.
         let done = DispatchSemaphore(value: 0)
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in done.signal() }
         player.play()

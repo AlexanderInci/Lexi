@@ -50,6 +50,7 @@ echo "Klart: $OUT/$ZIP ($((LENGTH / 1000000)) MB) och $OUT/appcast.xml"
 if [[ ${1:-} == --publish ]]; then
     gh release create "v$VERSION" "$OUT/$ZIP" "$OUT/appcast.xml" -R $REPO --title "SAI $VERSION" --notes "$NOTES
 
-**Installera:** ladda ner $ZIP, packa upp och dra SAI till Program. SAI är ännu inte signerad av Apple:
-första gången högerklickar du på SAI och väljer **Öppna**."
+**Installera:** ladda ner $ZIP, packa upp och dra SAI till Program. SAI är ännu inte signerad av Apple,
+så macOS säger först att SAI inte kunde öppnas. Klicka **Klar**, öppna **Systeminställningar > Integritet och
+säkerhet**, scrolla längst ner och klicka **Öppna ändå** vid SAI."
 fi

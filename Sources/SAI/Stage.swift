@@ -1,16 +1,17 @@
 import AppKit
 import SwiftUI
 
-// Scenen: SAI:s ansikte. Ett helskärmsfönster med ett levande partikelklot som visar
-// om SAI lyssnar, hör dig, tänker eller talar, och som rör sig med ljudet.
+// Scenen: Sai:s ansikte. Ett helskärmsfönster med ett levande partikelklot som visar
+// om Sai lyssnar, hör dig, tänker eller talar, och som rör sig med ljudet.
 
 /// Läget som animationen visar.
 enum StageMode: String {
-    case starting, listening, hearing, thinking, speaking
+    case starting, waiting, listening, hearing, thinking, speaking
 
     var label: String {
         switch self {
         case .starting: return "STARTAR"
+        case .waiting: return "SÄG ”Sai”"
         case .listening: return "LYSSNAR"
         case .hearing: return "HÖR DIG"
         case .thinking: return "TÄNKER"
@@ -40,9 +41,9 @@ final class Stage: ObservableObject, @unchecked Sendable {
     func set(_ mode: StageMode) {
         DispatchQueue.main.async {
             if self.mode != mode { self.mode = mode }
-            if mode == .listening { self.heard = "" }
+            if mode == .listening || mode == .waiting { self.heard = "" }
         }
-        if mode != .speaking && mode != .hearing { setLevel(0) }
+        if mode != .speaking && mode != .hearing && mode != .waiting && mode != .listening { setLevel(0) }
     }
 
     /// För förhandsbilder: sätt allt direkt (på huvudtråden).
@@ -52,6 +53,11 @@ final class Stage: ObservableObject, @unchecked Sendable {
 
     func hearing(_ text: String) {
         DispatchQueue.main.async {
+            // I väntläget visas bara tal som innehåller "Sai": annat prat är inte till Sai.
+            if self.mode == .waiting {
+                guard WakeWord.contains(text) else { return }
+                self.mode = .hearing
+            }
             self.heard = text
             if !text.isEmpty && self.mode == .listening { self.mode = .hearing }
         }
@@ -79,7 +85,7 @@ final class StageWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 53 {  // Esc: dölj, SAI fortsätter lyssna
+        if event.keyCode == 53 {  // Esc: dölj, Sai fortsätter lyssna
             StageController.shared.hide()
         } else {
             super.keyDown(with: event)
@@ -141,7 +147,7 @@ final class StageController: NSObject, NSMenuDelegate {
     @objc private func toggleLogin() {
         let on = !LoginItem.isOn
         let message = LoginItem.set(on)
-        print("SAI: \(message)")
+        print("Sai: \(message)")
     }
 
     @objc private func openLog() {
@@ -160,7 +166,7 @@ final class StageController: NSObject, NSMenuDelegate {
         window.backgroundColor = .black
         window.isOpaque = true
         window.hasShadow = false
-        // Ovanför alla vanliga program, så att det SAI gör sker i bakgrunden. Under systemets
+        // Ovanför alla vanliga program, så att det Sai gör sker i bakgrunden. Under systemets
         // egna dialogrutor, så att frågor om tillstånd fortfarande syns.
         window.level = .floating
         window.hidesOnDeactivate = false
@@ -169,22 +175,22 @@ final class StageController: NSObject, NSMenuDelegate {
         window.contentView = NSHostingView(rootView: StageView(stage: Stage.shared))
         self.window = window
 
-        // Menyradsikon: visa SAI igen efter Esc, start vid inloggning, loggen och avsluta.
+        // Menyradsikon: visa Sai igen efter Esc, start vid inloggning, loggen och avsluta.
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "SAI")
+        item.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Sai")
         let menu = NSMenu()
         menu.delegate = self
-        let version = menu.addItem(withTitle: "SAI version \(Release.current)", action: nil, keyEquivalent: "")
+        let version = menu.addItem(withTitle: "Sai version \(Release.current)", action: nil, keyEquivalent: "")
         version.isEnabled = false
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Visa SAI", action: #selector(showFromMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Visa Sai", action: #selector(showFromMenu), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        let login = menu.addItem(withTitle: "Starta SAI vid inloggning", action: #selector(toggleLogin), keyEquivalent: "")
+        let login = menu.addItem(withTitle: "Starta Sai vid inloggning", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         loginMenuItem = login
         menu.addItem(withTitle: "Visa loggen", action: #selector(openLog), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Avsluta SAI", action: #selector(quit), keyEquivalent: "q").target = self
+        menu.addItem(withTitle: "Avsluta Sai", action: #selector(quit), keyEquivalent: "q").target = self
         item.menu = menu
         statusItem = item
     }
@@ -250,7 +256,7 @@ struct StageView: View {
                     .foregroundStyle(.white.opacity(0.92))
                     .transition(.opacity)
             }
-            Text("Prata med mig  ·  Esc döljer  ·  säg hej då för att avsluta")
+            Text("Säg ”Sai” när du behöver mig  ·  Esc döljer  ·  säg ”Sai, hej då” för att avsluta")
                 .font(.system(size: 12, weight: .regular, design: .rounded))
                 .foregroundStyle(.white.opacity(0.28))
                 .padding(.top, 8)
@@ -326,6 +332,7 @@ final class OrbRenderer {
     private func colors(for mode: StageMode) -> (SIMD3<Double>, SIMD3<Double>) {
         switch mode {
         case .starting: return ([0.15, 0.25, 0.6], [0.35, 0.5, 0.9])
+        case .waiting: return ([0.1, 0.2, 0.55], [0.25, 0.5, 0.85])
         case .listening: return ([0.15, 0.35, 1.0], [0.25, 0.9, 1.0])
         case .hearing: return ([0.3, 0.6, 1.0], [0.75, 1.0, 1.0])
         case .thinking: return ([0.55, 0.2, 1.0], [1.0, 0.35, 0.8])
@@ -438,7 +445,7 @@ final class OrbRenderer {
 
 // MARK: - App-ikonen
 
-/// SAI:s ikon: samma klot som animationen, i en mörk macOS-ruta. Ritas med `SAI --icon-png fil`.
+/// Sai:s ikon: samma klot som animationen, i en mörk macOS-ruta. Ritas med `Sai --icon-png fil`.
 struct IconView: View {
     let renderer: OrbRenderer
 

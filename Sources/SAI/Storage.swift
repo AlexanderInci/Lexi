@@ -81,6 +81,8 @@ struct ScheduleItem: Codable {
     var time: Date
     var text: String
     var reminded = false
+    /// Inlagd i appen Kalender. Saknas i äldre poster.
+    var inCalendar: Bool? = nil
 }
 
 /// Schemat: påminnelser och händelser. Sparas som JSON som även går att läsa för hand.
@@ -103,10 +105,25 @@ enum Schedule {
         try encoder.encode(items.sorted { $0.time < $1.time }).write(to: file, options: .atomic)
     }
 
-    static func add(time: Date, text: String) throws {
+    /// Lägger till i SAI:s schema. Samma sak vid samma tid läggs inte in två gånger.
+    /// Returnerar true om den ännu inte finns i appen Kalender.
+    @discardableResult
+    static func add(time: Date, text: String) throws -> Bool {
         var items = load()
+        if let existing = items.first(where: { $0.time == time && Memory.key($0.text) == Memory.key(text) }) {
+            return existing.inCalendar != true
+        }
         items.append(ScheduleItem(time: time, text: text))
         try save(items)
+        return true
+    }
+
+    static func markInCalendar(time: Date, text: String) {
+        var items = load()
+        for i in items.indices where items[i].time == time && Memory.key(items[i].text) == Memory.key(text) {
+            items[i].inCalendar = true
+        }
+        try? save(items)
     }
 
     static func upcoming(limit: Int = 8) -> [ScheduleItem] {

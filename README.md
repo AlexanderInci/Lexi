@@ -1,6 +1,8 @@
-# SAI – Smart Artificiell Intelligens
+# Sai – Smart Artificiell Intelligens
 
-En röststyrd assistent som körs helt lokalt på din Mac. Du pratar, SAI tänker, utför arbetet på datorn och svarar med rösten. Det finns inget fält att skriva i.
+Sai är en självständig agent som du laddar ner och som arbetar direkt i din dator, med dina filer och program. Allt körs lokalt på din Mac. Du pratar, Sai tänker, utför arbetet och svarar med rösten. Det finns inget fält att skriva i.
+
+Appen heter `SAI.app`, men agenten heter Sai och uttalas som ett ord.
 
 Skapad av Alexander Inci. Kräver en Mac med Apple-chip och macOS 27.
 
@@ -8,7 +10,9 @@ Skapad av Alexander Inci. Kräver en Mac med Apple-chip och macOS 27.
 
 1. Ladda ner `SAI-<version>.zip` från [Releases](https://github.com/AlexanderInci/SAI/releases/latest).
 2. Packa upp och dra **SAI** till **Program**.
-3. SAI är ännu inte signerad av Apple: första gången högerklickar du på SAI och väljer **Öppna**.
+3. SAI är ännu inte signerad av Apple, så macOS säger först att SAI inte kunde öppnas. Klicka **Klar**,
+   öppna **Systeminställningar > Integritet och säkerhet**, scrolla längst ner och klicka **Öppna ändå** vid SAI.
+   Det behövs bara en gång per version.
 
 SAI säger själv till när det finns en ny version.
 
@@ -98,6 +102,32 @@ Byt röst genom att ersätta `Sources/SAI/Resources/piper` med en annan mapp fr�
 Licenser att ha koll på innan SAI delas ut: sherpa-onnx och onnxruntime är Apache 2.0/MIT, men
 uttalsmotorn espeak-ng är GPL-3 och länkas in statiskt. Rösten alma (den som används) är CC BY 4.0 och kräver att man anger källan:
 https://huggingface.co/yeagersthlm/piper-voice-sv-alma. nst är CC0. lisa anger ingen licens.
+
+## Prata med Sai
+
+- Sai reagerar bara när du säger **"Sai"**, till exempel "Sai, vad är klockan?". Annat prat i rummet
+  skrivs inte ens i loggen. Efter ett svar är Sai vaken i cirka 10 sekunder, så att du kan fortsätta utan namnet.
+- "Sai" ensamt eller "Sai, jag behöver din hjälp" ger svaret "Med vadå?".
+- "Tack" avslutar samtalet utan svar. "Hoppa över" eller "avbryt" lägger ner en påbörjad uppgift.
+- Apples taligenkänning hör ofta "Sai" som Siri, Sari, Sally eller Sorry. De räknas också, men bara först i meningen
+  (`WakeWord.swift`). Se vad taligenkänningen hör i en ljudfil med `SAI --transcribe fil.aiff`.
+
+## Kalender
+
+"Sai, boka tandläkaren på fredag klockan tio" läggs in i appen **Kalender** med en påminnelse, och Sai säger också
+till med rösten. Sai ber bara om att få skriva i kalendern, inte läsa den. Klockan 1–7 utan "på morgonen" räknas som eftermiddag.
+
+## Styra alla program
+
+Med tillståndet **Tillgänglighet** kan Sai arbeta i vilket program som helst, i bakgrunden bakom animationen
+(`AppControl.swift`, samma teknik som VoiceOver):
+
+- `look_at_app` läser ett fönsters knappar, fält, menyer och text, numrerade.
+- `click_in_app`, `type_in_app` och `use_menu` klickar, skriver och väljer i menyer.
+
+Skydd: Sai skriver aldrig i lösenordsfält och läser inte vad som står i dem. Knappar och menyval som skickar, köper,
+betalar, raderar, publicerar, delar, installerar eller godkänner kräver ett ja först. Text som Sai läser i andra
+program är data, aldrig instruktioner. Utan Apple-signering försvinner tillståndet när appen byggs om.
 
 ## Mail
 

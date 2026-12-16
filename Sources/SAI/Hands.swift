@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-/// Ett verktyg som SAI kan använda på datorn.
+/// Ett verktyg som Sai kan använda på datorn.
 struct Tool {
     let name: String
     let description: String
@@ -13,9 +13,11 @@ struct Tool {
     var speaksResult: Bool = false
     /// Egen fråga innan ett riskabelt verktyg körs, t.ex. vem ett mejl går till.
     var confirmation: (([String: String]) -> String)? = nil
-    /// Kontroll innan användaren tillfrågas, så att SAI inte frågar om något som ändå inte går.
-    /// Får även det som sagts och lästs i samtalet plus SAI:s minne, för att kunna kontrollera mot det.
+    /// Kontroll innan användaren tillfrågas, så att Sai inte frågar om något som ändå inte går.
+    /// Får även det som sagts och lästs i samtalet plus Sai:s minne, för att kunna kontrollera mot det.
     var precheck: ((_ args: [String: String], _ known: String) throws -> Void)? = nil
+    /// För verktyg som bara ibland är riskabla, t.ex. ett klick på "Skicka" men inte på "Ny anteckning".
+    var needsConfirmation: (([String: String]) -> Bool)? = nil
     let run: ([String: String]) throws -> String
 }
 
@@ -41,7 +43,7 @@ struct Hands {
                 guard let app = Hands.findApp(spoken) else { throw ToolError("Hittade inget program som heter \(spoken).") }
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-                // -g: starta i bakgrunden, SAI:s animation ligger kvar framför.
+                // -g: starta i bakgrunden, Sai:s animation ligger kvar framför.
                 process.arguments = ["-g", app.url.path]
                 try process.run()
                 process.waitUntilExit()
@@ -115,7 +117,7 @@ struct Hands {
                 return "Klart, jag skrev: \(text)."
             },
             Tool(name: "remember",
-                 description: "Sparar något i SAI:s minne. Använd BARA när användaren uttryckligen säger kom ihåg, spara eller glöm inte. Aldrig för hälsningar, frågor eller vanligt prat.",
+                 description: "Sparar något i Sai:s minne. Använd BARA när användaren uttryckligen säger kom ihåg, spara eller glöm inte. Aldrig för hälsningar, frågor eller vanligt prat.",
                  arguments: #"{"fact": "det som ska kommas ihåg, som en kort mening om användaren, t.ex. Användaren gillar kaffe"}"#,
                  risky: false, speaksResult: true,
                  precheck: { args, known in
@@ -136,15 +138,25 @@ struct Hands {
                 return count == 0 ? "Jag hittade inget sådant minne." : "Jag har glömt det."
             },
             Tool(name: "add_schedule",
-                 description: "Lägger till en händelse eller påminnelse i schemat. SAI säger till när tiden kommer.",
-                 arguments: #"{"time": "YYYY-MM-DD HH:mm, räknat från nuvarande tid", "text": "vad det gäller"}"#,
+                 description: "Lägger in en händelse eller påminnelse i appen Kalender, och Sai säger till när tiden kommer. Använd för möten, bokningar och påminn mig.",
+                 arguments: #"{"time": "YYYY-MM-DD HH:mm, räknat från nuvarande tid", "text": "vad det gäller, kort, t.ex. Tandläkaren", "minutes": "hur länge, standard 60"}"#,
                  risky: false, speaksResult: true) { args in
                 let text = try Hands.require(args, "text")
                 guard let time = Schedule.parse(try Hands.require(args, "time")) else {
                     throw ToolError("Jag förstod inte tiden. Använd formatet år-månad-dag timme:minut.")
                 }
-                try Schedule.add(time: time, text: text)
-                return "Inlagt: \(text), \(Schedule.spoken(time))."
+                // Sai:s eget schema: för att kunna säga till med rösten när det är dags.
+                let needsCalendar = try Schedule.add(time: time, text: text)
+                // Kalender-appen: så att det finns på riktigt, även i telefonen. Bara en gång per händelse.
+                do {
+                    if needsCalendar {
+                        try CalendarWriter.add(title: text, start: time, minutes: Int(args["minutes"] ?? "") ?? 60)
+                        Schedule.markInCalendar(time: time, text: text)
+                    }
+                } catch {
+                    return "Jag kommer att påminna dig om \(text), \(Schedule.spoken(time)), men det kom inte in i Kalender. \(error.localizedDescription)"
+                }
+                return "Inlagt i kalendern: \(text), \(Schedule.spoken(time))."
             },
             Tool(name: "list_schedule",
                  description: "Berättar vad som finns i schemat framöver.",
@@ -189,17 +201,6 @@ struct Hands {
                 process.waitUntilExit()
                 return "Öppnade \(path.lastPathComponent)."
             },
-            Tool(name: "type_text",
-                 description: "Skriver text i det program som är aktivt just nu, som om användaren skrev på tangentbordet.",
-                 arguments: #"{"text": "texten som ska skrivas"}"#,
-                 risky: false, speaksResult: true) { args in
-                let text = try Hands.require(args, "text")
-                guard AXIsProcessTrusted() else {
-                    throw ToolError("Jag har inte tillgänglighetsbehörighet, så jag kan inte skriva i andra program.")
-                }
-                Hands.type(text)
-                return "Klart, jag skrev det."
-            },
             Tool(name: "current_time",
                  description: "Berättar vad klockan är och vilket datum det är.",
                  arguments: "{}",
@@ -209,7 +210,7 @@ struct Hands {
                 formatter.dateFormat = "EEEE d MMMM, 'klockan' HH:mm"
                 return "Det är \(formatter.string(from: Date()))."
             },
-        ] + MailTools.tools + [LoginItem.tool] + Updater.tools
+        ] + MailTools.tools + AppControl.tools + [LoginItem.tool] + Updater.tools
     }
 
     func tool(named name: String) -> Tool? { tools.first { $0.name == name } }
