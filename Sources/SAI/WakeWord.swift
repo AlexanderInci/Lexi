@@ -1,26 +1,26 @@
 import Foundation
 
-/// Väckningsordet: Sai gör bara något när användaren säger "Sai". Efter ett svar är Sai vaken en
-/// kort stund, så att man kan fortsätta samtalet utan att säga "Sai" igen.
+/// Väckningsordet: SAI gör bara något när användaren säger "SAI". Efter ett svar är SAI vaken en
+/// kort stund, så att man kan fortsätta samtalet utan att säga "SAI" igen.
 enum WakeWord {
-    /// Hur taligenkänningen kan skriva "Sai" (den hjälps också på traven med contextualStrings).
+    /// Hur taligenkänningen kan skriva "SAI" (den hjälps också på traven med contextualStrings).
     static let spellings: Set<String> = ["sai", "saj", "sajj", "sei", "say", "saï", "sae"]
 
-    /// Så hör Apples taligenkänning ofta "Sai" (uppmätt med --transcribe). De är vanliga ord, så de
+    /// Så hör Apples taligenkänning ofta "SAI" (uppmätt med --transcribe). De är vanliga ord, så de
     /// räknas bara när de kommer först, eventuellt efter "hej".
-    static let misheard: Set<String> = ["siri", "sari", "sally", "salig", "sorry", "sajt", "sigh", "psy", "zai", "thai", "tai"]
+    static let misheard: Set<String> = ["sa", "siri", "sari", "sally", "salig", "sorry", "sajt", "sigh", "psy", "zai", "thai", "tai"]
 
     /// Ord som gärna sägs före väckningsordet och inte hör till själva frågan.
     private static let greetings: Set<String> = ["hej", "hallå", "okej", "ok", "du", "hörru", "hörrudu", "kära"]
 
-    /// Delar upp det som sades: sades "Sai", och vad är resten?
-    /// "Hej Sai, vad är klockan?" -> (true, "vad är klockan?")
+    /// Delar upp det som sades: sades "SAI", och vad är resten?
+    /// "Hej SAI, vad är klockan?" -> (true, "vad är klockan?")
     static func split(_ text: String) -> (called: Bool, rest: String) {
         var words = text.split(separator: " ").map(String.init)
         // "S A I" som tre bokstäver.
         for i in 0..<max(0, words.count - 2) {
             if [words[i], words[i + 1], words[i + 2]].map(normalized) == ["s", "a", "i"] {
-                words.replaceSubrange(i...(i + 2), with: ["Sai"])
+                words.replaceSubrange(i...(i + 2), with: ["SAI"])
                 break
             }
         }
@@ -39,7 +39,7 @@ enum WakeWord {
 
     static func contains(_ text: String) -> Bool { split(text).called }
 
-    /// "Sai, jag behöver din hjälp": ett rop utan uppgift. Då svarar Sai "Med vadå?".
+    /// "SAI, jag behöver din hjälp": ett rop utan uppgift. Då svarar SAI "Med vadå?".
     static func isHelpCall(_ text: String) -> Bool {
         var phrase = text.lowercased().components(separatedBy: CharacterSet.letters.inverted)
             .filter { !$0.isEmpty }.joined(separator: " ")

@@ -2,7 +2,7 @@
 
 Sai är en självständig agent som du laddar ner och som arbetar direkt i din dator, med dina filer och program. Allt körs lokalt på din Mac. Du pratar, Sai tänker, utför arbetet och svarar med rösten. Det finns inget fält att skriva i.
 
-Appen heter `SAI.app`, men agenten heter Sai och uttalas som ett ord.
+Namnet skrivs SAI och uttalas Saj.
 
 Skapad av Alexander Inci. Kräver en Mac med Apple-chip och macOS 27.
 
@@ -116,7 +116,7 @@ https://huggingface.co/yeagersthlm/piper-voice-sv-alma. nst är CC0. lisa anger 
 
 - Sai reagerar bara när du säger **"Sai"**, till exempel "Sai, vad är klockan?". Annat prat i rummet
   skrivs inte ens i loggen. Efter ett svar är Sai vaken i cirka 10 sekunder, så att du kan fortsätta utan namnet.
-- "Sai" ensamt eller "Sai, jag behöver din hjälp" ger svaret "Med vadå?".
+- "SAI" ensamt väcker SAI tyst. "SAI, jag behöver din hjälp" ger svaret "Med vadå?".
 - "Tack" avslutar samtalet utan svar. "Hoppa över" eller "avbryt" lägger ner en påbörjad uppgift.
 - Medan Sai tänker eller arbetar lyssnar den efter "Sai, avbryt" (eller stopp, sluta, avsluta) och slutar direkt.
   Ett program som inte svarar får högst 30 sekunder, och en uppgift högst 90 sekunder (`Interrupt.swift`).
@@ -128,6 +128,18 @@ https://huggingface.co/yeagersthlm/piper-voice-sv-alma. nst är CC0. lisa anger 
 
 "Sai, boka tandläkaren på fredag klockan tio" läggs in i appen **Kalender** med en påminnelse, och Sai säger också
 till med rösten. Sai ber bara om att få skriva i kalendern, inte läsa den. Klockan 1–7 utan "på morgonen" räknas som eftermiddag.
+
+## Kunskapsbanken
+
+"SAI, när går mitt flyg till Rom?" söker i dina dokument, PDF:er, textfiler och mejl (`Knowledge.swift`).
+SAI använder Spotlight, macOS eget index, läser de bästa träffarna och plockar ut stycket runt sökorden.
+Allt stannar på datorn. Filer som ser ut att innehålla lösenord, nycklar eller certifikat läses aldrig.
+"Vad vet du om mig?" läser upp SAI:s minne direkt.
+
+## Snabbhet
+
+Hjärnan får bara de verktyg som passar frågan (`Hands.catalog(for:)`), och svaren är korta med låg temperatur.
+`SAI_DEBUG=1` visar hur länge varje tankesteg tar.
 
 ## Styra alla program
 

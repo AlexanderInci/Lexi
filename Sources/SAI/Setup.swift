@@ -5,14 +5,14 @@ import EventKit
 import Foundation
 import Speech
 
-/// Startguiden: Sai tar alla tillstånd i en följd, så att användaren gör det en gång och sedan är klar.
+/// Startguiden: SAI tar alla tillstånd i en följd, så att användaren gör det en gång och sedan är klar.
 /// macOS kräver att användaren själv klickar för varje tillstånd. Det kan inget program hoppa över,
-/// men Sai öppnar rätt ställe, säger vad som ska göras och går vidare så fort det är klart.
+/// men SAI öppnar rätt ställe, säger vad som ska göras och går vidare så fort det är klart.
 ///
 /// Guiden körs vid första start, med --setup, och efter en uppdatering om macOS har glömt något
 /// (det händer när appen inte är signerad med ett Apple Developer-konto).
 enum Setup {
-    /// Program som Sai styr med AppleScript. macOS frågar en gång per program.
+    /// Program som SAI styr med AppleScript. macOS frågar en gång per program.
     static let scriptedApps: [(name: String, bundle: String, why: String)] = [
         ("Mail", "com.apple.mail", "läsa och skicka mejl"),
         ("Anteckningar", "com.apple.Notes", "skriva anteckningar"),
@@ -46,13 +46,13 @@ enum Setup {
         defer { StageController.setVisible(true) }
 
         if firstTime {
-            voice.say("Välkommen till Sai. Innan vi börjar behöver jag några tillstånd. Vi tar alla nu, så behöver du aldrig göra det igen. Det tar ungefär en minut.")
+            voice.say("Välkommen till SAI. Innan vi börjar behöver jag några tillstånd. Vi tar alla nu, så behöver du aldrig göra det igen. Det tar ungefär en minut.")
         } else {
             voice.say("macOS har glömt några av mina tillstånd. Vi tar dem nu, det går snabbt.")
         }
         voice.say("När en fråga dyker upp klickar du Tillåt eller OK. När ett fönster öppnas slår du på reglaget för SAI.")
 
-        // 1. Mikrofon och taligenkänning: utan dem hör Sai ingenting.
+        // 1. Mikrofon och taligenkänning: utan dem hör SAI ingenting.
         if todo.contains(.hearing) {
             if await Ears.requestAccess() {
                 voice.say("Bra, nu hör jag dig.")
@@ -62,7 +62,16 @@ enum Setup {
             }
         }
 
-        // 2. Kalender: bara att lägga till händelser, inte att läsa dem.
+        // 2. Mappen Dokument: där ligger SAI:s minne och schema.
+        if todo.contains(.documents) {
+            voice.say("Nu mappen Dokument, där jag sparar mitt minne om dig. Klicka Tillåt.")
+            _ = canReadDocuments()  // läsförsöket får macOS att fråga
+            let granted = await waitFor(seconds: 60) { canReadDocuments() }
+            try? SAIFolders.create()
+            voice.say(granted ? "Tack, nu kommer jag åt mitt minne." : "Jag går vidare. Utan mappen Dokument kan jag inte minnas något, men full diskåtkomst löser det också.")
+        }
+
+        // 3. Kalender: bara att lägga till händelser, inte att läsa dem.
         if todo.contains(.calendar) {
             let granted = await withCheckedContinuation { continuation in
                 EKEventStore().requestWriteOnlyAccessToEvents { ok, _ in continuation.resume(returning: ok) }
@@ -81,14 +90,14 @@ enum Setup {
 
         // 4. Full diskåtkomst: ett reglage för alla filer och systemmappar.
         if todo.contains(.files) {
-            voice.say("Nu full diskåtkomst. Det är också ett enda reglage, för alla dina filer och mappar. Om SAI inte finns i listan, dra in SAI från mappen Program som jag öppnar bredvid.")
+            voice.say("Nu full diskåtkomst. Det är också ett enda reglage, för alla dina filer och mappar. Om SAI inte finns i listan, dra in SAI från mappen Program som jag öppnar bredvid. Om macOS vill avsluta och öppna mig igen, säg ja till det, så fortsätter jag efteråt.")
             open("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
-            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+            await MainActor.run { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
             let granted = await waitFor(seconds: 180) { hasFullDiskAccess() }
             voice.say(granted ? "Tack, nu kommer jag åt alla dina filer." : "Jag går vidare. Ibland gäller full diskåtkomst först när jag har startats om.")
         }
 
-        // 5. Program som Sai styr med AppleScript: macOS frågar en gång per program.
+        // 5. Program som SAI styr med AppleScript: macOS frågar en gång per program.
         let apps = scriptedApps.filter { todo.contains(.script($0.bundle)) }
         if !apps.isEmpty {
             let names = apps.map(\.name)
@@ -106,17 +115,17 @@ enum Setup {
         let left = missing(includeScripts: true)
         if left.isEmpty {
             voice.say(firstTime
-                ? "Klart, nu har jag allt jag behöver. Säg Sai när du behöver mig, till exempel: Sai, vad är klockan?"
+                ? "Klart, nu har jag allt jag behöver. Säg SAI när du behöver mig, till exempel: SAI, vad är klockan?"
                 : "Klart, nu har jag allt igen.")
         } else {
-            voice.say("Klart. Det som saknas kan du slå på senare, eller säga Sai, ge dig tillstånd, så tar vi det igen.")
+            voice.say("Klart. Det som saknas kan du slå på senare, eller säga SAI, ge dig tillstånd, så tar vi det igen.")
         }
     }
 
     // MARK: - Vad saknas?
 
     enum Need: Equatable {
-        case hearing, calendar, accessibility, files, script(String)
+        case hearing, documents, calendar, accessibility, files, script(String)
     }
 
     /// Tillstånd som saknas. AppleScript-program kontrolleras bara om de är igång, eller om
@@ -127,6 +136,7 @@ enum Setup {
             || SFSpeechRecognizer.authorizationStatus() != .authorized {
             needs.append(.hearing)
         }
+        if !canReadDocuments() { needs.append(.documents) }
         let calendar = EKEventStore.authorizationStatus(for: .event)
         if calendar == .notDetermined { needs.append(.calendar) }  // nej är ett svar: fråga inte igen
         if !AXIsProcessTrusted() { needs.append(.accessibility) }
@@ -139,6 +149,12 @@ enum Setup {
             }
         }
         return needs
+    }
+
+    /// Minnet och schemat ligger i Dokument/SAI. macOS skyddar mappen Dokument separat.
+    static func canReadDocuments() -> Bool {
+        let documents = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents")
+        return (try? FileManager.default.contentsOfDirectory(atPath: documents.path)) != nil
     }
 
     /// Full diskåtkomst går inte att fråga efter direkt, så vi provar att läsa en skyddad fil.
@@ -176,7 +192,7 @@ enum Setup {
 
     enum AutomationStatus { case granted, denied, notAsked, notRunning }
 
-    /// Kollar (och med ask: frågar) om Sai får styra ett program med AppleScript.
+    /// Kollar (och med ask: frågar) om SAI får styra ett program med AppleScript.
     /// Blockerar medan macOS fråga visas, så anropa inte från huvudtråden med ask.
     static func automationStatus(bundle: String, ask: Bool = false) -> AutomationStatus {
         var target = AEAddressDesc()
@@ -220,10 +236,10 @@ enum Setup {
         if let url = URL(string: url) { NSWorkspace.shared.open(url) }
     }
 
-    /// Röstkommandot "Sai, ge dig tillstånd": kör guiden igen.
+    /// Röstkommandot "SAI, ge dig tillstånd": kör guiden igen.
     static var tool: Tool {
         Tool(name: "grant_permissions",
-             description: "Går igenom Sai:s tillstånd i macOS (mikrofon, kalender, tillgänglighet, filer, Mail och andra program) och ber användaren slå på det som saknas. Använd när användaren vill ge tillstånd, eller när ett verktyg saknar behörighet.",
+             description: "Går igenom SAI:s tillstånd i macOS (mikrofon, kalender, tillgänglighet, filer, Mail och andra program) och ber användaren slå på det som saknas. Använd när användaren vill ge tillstånd, eller när ett verktyg saknar behörighet.",
              arguments: "{}",
              risky: false, speaksResult: true) { _ in
             let todo = missing(includeScripts: true)

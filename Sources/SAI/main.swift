@@ -3,16 +3,16 @@ import Foundation
 import SwiftUI
 import Speech
 
-// Sai – Smart Artificiell Intelligens. Röststyrd, lokal och utan skrivgränssnitt.
+// SAI – Smart Artificiell Intelligens. Röststyrd, lokal och utan skrivgränssnitt.
 //
-//   Sai                      Röstläge: lyssnar, tänker, utför och svarar med rösten.
-//   Sai --test "mening"      Utvecklarläge: kör en mening utan mikrofon.
-//   Sai --mlx [modell-id]    Använd en öppen MLX-modell (standard: Gemma 4 E4B).
-//   Sai --rules              Använd regelhjärnan i stället för Apples modell.
-//   Sai --yes                Svara ja automatiskt på bekräftelser (bara i testläge).
-//   Sai --setup              Kör guiden för tillstånd igen.
-//   Sai --status             Visar vilka tillstånd Sai har.
-//   Sai --say "mening"       Läser bara upp meningen med Sai:s röst och avslutar.
+//   SAI                      Röstläge: lyssnar, tänker, utför och svarar med rösten.
+//   SAI --test "mening"      Utvecklarläge: kör en mening utan mikrofon.
+//   SAI --mlx [modell-id]    Använd en öppen MLX-modell (standard: Gemma 4 E4B).
+//   SAI --rules              Använd regelhjärnan i stället för Apples modell.
+//   SAI --yes                Svara ja automatiskt på bekräftelser (bara i testläge).
+//   SAI --setup              Kör guiden för tillstånd igen.
+//   SAI --status             Visar vilka tillstånd SAI har.
+//   SAI --say "mening"       Läser bara upp meningen med SAI:s röst och avslutar.
 
 // Skriv ut loggrader direkt, även när utskriften går till en fil.
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -36,7 +36,7 @@ if outputGoesNowhere() {
     freopen(log.path, "a", stdout)
     freopen(log.path, "a", stderr)
     setvbuf(stdout, nil, _IOLBF, 0)
-    print("\n— Sai startad \(Date().formatted()) —")
+    print("\n— SAI startad \(Date().formatted()) —")
 }
 
 let arguments = CommandLine.arguments
@@ -48,7 +48,7 @@ if arguments.contains("--status") {
 }
 let voice = Voice()
 if let index = arguments.firstIndex(of: "--say") {
-    voice.say(index + 1 < arguments.count ? arguments[index + 1] : "Hej, jag är Sai.")
+    voice.say(index + 1 < arguments.count ? arguments[index + 1] : "Hej, jag är SAI.")
     exit(0)
 }
 let hands = Hands()
@@ -91,9 +91,9 @@ if let index = arguments.firstIndex(of: "--test"), index + 1 < arguments.count {
     print("Hjärna: \(brain.name)")
     let autoYes = arguments.contains("--yes")
     let agent = Agent(brain: brain, hands: hands,
-                      speak: { print("Sai: \($0)") },
+                      speak: { print("SAI: \($0)") },
                       confirm: { question in
-                          print("Sai: \(question) -> \(autoYes ? "ja" : "nej") (testläge)")
+                          print("SAI: \(question) -> \(autoYes ? "ja" : "nej") (testläge)")
                           return autoYes
                       })
     print("Du: \(arguments[index + 1])")
@@ -105,7 +105,7 @@ if let index = arguments.firstIndex(of: "--test"), index + 1 < arguments.count {
 }
 
 // Röstläge: animationen tar över skärmen och röstslingan körs i bakgrunden,
-// så att animationen rör sig mjukt även när Sai tänker eller talar.
+// så att animationen rör sig mjukt även när SAI tänker eller talar.
 func voiceLoop() async {
     let brain = await chooseBrain()
     print("Hjärna: \(brain.name)")
@@ -113,7 +113,7 @@ func voiceLoop() async {
         await Setup.run(voice: voice)
     }
     guard await Ears.requestAccess() else {
-        print("Sai behöver tillgång till mikrofon och taligenkänning.")
+        print("SAI behöver tillgång till mikrofon och taligenkänning.")
         print("Öppna Systeminställningar > Integritet och säkerhet och slå på det för appen du startade SAI från.")
         exit(1)
     }
@@ -133,9 +133,9 @@ func voiceLoop() async {
                           return isYes(answer)
                       })
 
-    voice.say("Hej, jag är Sai. Säg Sai när du behöver mig.")
+    voice.say("Hej, jag är SAI. Säg SAI när du behöver mig.")
 
-    // Har Sai uppdaterats sedan förra gången? Berätta vad som är nytt.
+    // Har SAI uppdaterats sedan förra gången? Berätta vad som är nytt.
     if let news = Release.updateAnnouncement() { voice.say(news) }
     Release.markRun()
 
@@ -153,8 +153,8 @@ func voiceLoop() async {
         voice.say("Missad påminnelse: \(item.text), \(Schedule.spoken(item.time)).")
     }
 
-    // Väckningsord: Sai gör bara något när användaren säger "Sai". Efter ett svar är Sai vaken
-    // i några sekunder, så att samtalet kan fortsätta utan att säga "Sai" igen.
+    // Väckningsord: SAI gör bara något när användaren säger "SAI". Efter ett svar är SAI vaken
+    // i några sekunder, så att samtalet kan fortsätta utan att säga "SAI" igen.
     var awake = false
     var announceListening = true
     while true {
@@ -163,7 +163,7 @@ func voiceLoop() async {
             voice.say("Påminnelse: \(item.text).")
             announceListening = true
         }
-        if announceListening { print(awake ? "… lyssnar" : "… väntar på Sai"); announceListening = false }
+        if announceListening { print(awake ? "… lyssnar" : "… väntar på SAI"); announceListening = false }
         Stage.shared.set(awake ? .listening : .waiting)
         let heard: String
         do {
@@ -174,20 +174,20 @@ func voiceLoop() async {
             continue
         }
         if heard.isEmpty {
-            if awake { awake = false; announceListening = true }  // ingen fortsatte: vänta på Sai igen
+            if awake { awake = false; announceListening = true }  // ingen fortsatte: vänta på SAI igen
             continue
         }
         let (called, rest) = WakeWord.split(heard)
-        // Utan "Sai" och utan pågående samtal: inte till Sai. Skrivs bara i den lokala loggen,
+        // Utan "SAI" och utan pågående samtal: inte till SAI. Skrivs bara i den lokala loggen,
         // så att man kan se vad taligenkänningen gjorde av namnet. Skickas aldrig till hjärnan.
         if !called && !awake {
-            print("  (hörde, inte till Sai: \(heard))")
+            print("  (hörde, inte till SAI: \(heard))")
             continue
         }
         let command = called ? rest : heard
         print("Du: \(heard)")
         if command.isEmpty {
-            voice.say("Med vadå?")
+            // Bara "SAI": vakna tyst. Animationen visar att SAI lyssnar, inget behöver sägas.
             awake = true
             announceListening = true
             continue
@@ -206,7 +206,7 @@ func voiceLoop() async {
         Stage.shared.set(.thinking)
         Interrupt.reset()
         let work = Task { await agent.handle(command) }
-        // Medan Sai tänker och arbetar: lyssna efter "Sai, avbryt" och håll koll på tiden.
+        // Medan SAI tänker och arbetar: lyssna efter "SAI, avbryt" och håll koll på tiden.
         let watcher = Task {
             let started = Date()
             while !Task.isCancelled {
@@ -241,12 +241,12 @@ func voiceLoop() async {
             break
         }
         Interrupt.reset()
-        // "Sai, ge dig tillstånd": guiden körs när svaret är uppläst.
+        // "SAI, ge dig tillstånd": guiden körs när svaret är uppläst.
         if Setup.requested {
             Setup.requested = false
             await Setup.run(voice: voice)
         }
-        // Program som Sai använde kan ha tagit tangentbordet: ta tillbaka det.
+        // Program som SAI använde kan ha tagit tangentbordet: ta tillbaka det.
         StageController.refocusSoon()
         awake = true
         announceListening = true
@@ -261,7 +261,7 @@ if let index = arguments.firstIndex(of: "--transcribe"), index + 1 < arguments.c
         for file in files {
             let request = SFSpeechURLRecognitionRequest(url: URL(fileURLWithPath: file))
             request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-            request.contextualStrings = ["Sai"]
+            request.contextualStrings = ["SAI"]
             let text: String = await withCheckedContinuation { continuation in
                 var done = false
                 recognizer.recognitionTask(with: request) { result, error in

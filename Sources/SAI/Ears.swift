@@ -52,7 +52,7 @@ final class Ears {
         defer { setActive(nil) }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        request.contextualStrings = ["Sai", "Saj"]  // hjälper taligenkänningen att höra väckningsordet
+        request.contextualStrings = ["SAI", "Sai", "Saj"]  // hjälper taligenkänningen att höra väckningsordet
         if recognizer.supportsOnDeviceRecognition {
             request.requiresOnDeviceRecognition = true  // inget ljud lämnar datorn
         }

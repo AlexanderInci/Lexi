@@ -2,7 +2,7 @@ import Foundation
 
 /// Mail: skriver, skickar, läser och söker mejl i appen Mail via AppleScript.
 /// Texter och adresser skickas som argument till skriptet, aldrig inbakade, så de kan inte tolkas som kod.
-/// Att skicka är riskabelt: Sai läser alltid upp mottagare, ämne och början av texten och väntar på ja.
+/// Att skicka är riskabelt: SAI läser alltid upp mottagare, ämne och början av texten och väntar på ja.
 enum MailTools {
     static var tools: [Tool] {
         [
@@ -86,7 +86,7 @@ enum MailTools {
     }
 
     /// Skydd mot påhittade adresser: varje mottagare måste finnas i det användaren sagt,
-    /// i Sai:s minne eller i ett mejl som lästs i samtalet.
+    /// i SAI:s minne eller i ett mejl som lästs i samtalet.
     static func checkKnown(_ addresses: [String], known: String) throws {
         let heard = normalizeSpoken(known)
         for address in addresses where !heard.contains(address.lowercased()) {

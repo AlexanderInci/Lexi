@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-// Scenen: Sai:s ansikte. Ett helskärmsfönster med ett levande partikelklot som visar
-// om Sai lyssnar, hör dig, tänker eller talar, och som rör sig med ljudet.
+// Scenen: SAI:s ansikte. Ett helskärmsfönster med ett levande partikelklot som visar
+// om SAI lyssnar, hör dig, tänker eller talar, och som rör sig med ljudet.
 
 /// Läget som animationen visar.
 enum StageMode: String {
@@ -11,7 +11,7 @@ enum StageMode: String {
     var label: String {
         switch self {
         case .starting: return "STARTAR"
-        case .waiting: return "SÄG ”Sai”"
+        case .waiting: return "SÄG ”SAI”"
         case .listening: return "LYSSNAR"
         case .hearing: return "HÖR DIG"
         case .thinking: return "TÄNKER"
@@ -53,7 +53,7 @@ final class Stage: ObservableObject, @unchecked Sendable {
 
     func hearing(_ text: String) {
         DispatchQueue.main.async {
-            // I väntläget visas bara tal som innehåller "Sai": annat prat är inte till Sai.
+            // I väntläget visas bara tal som innehåller "SAI": annat prat är inte till SAI.
             if self.mode == .waiting {
                 guard WakeWord.contains(text) else { return }
                 self.mode = .hearing
@@ -85,7 +85,7 @@ final class StageWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 53 {  // Esc: dölj, Sai fortsätter lyssna
+        if event.keyCode == 53 {  // Esc: dölj, SAI fortsätter lyssna
             StageController.shared.hide()
         } else {
             super.keyDown(with: event)
@@ -147,7 +147,7 @@ final class StageController: NSObject, NSMenuDelegate {
     @objc private func toggleLogin() {
         let on = !LoginItem.isOn
         let message = LoginItem.set(on)
-        print("Sai: \(message)")
+        print("SAI: \(message)")
     }
 
     @objc private func openLog() {
@@ -166,7 +166,7 @@ final class StageController: NSObject, NSMenuDelegate {
         window.backgroundColor = .black
         window.isOpaque = true
         window.hasShadow = false
-        // Ovanför alla vanliga program, så att det Sai gör sker i bakgrunden. Under systemets
+        // Ovanför alla vanliga program, så att det SAI gör sker i bakgrunden. Under systemets
         // egna dialogrutor, så att frågor om tillstånd fortfarande syns.
         window.level = .floating
         window.hidesOnDeactivate = false
@@ -175,22 +175,22 @@ final class StageController: NSObject, NSMenuDelegate {
         window.contentView = NSHostingView(rootView: StageView(stage: Stage.shared))
         self.window = window
 
-        // Menyradsikon: visa Sai igen efter Esc, start vid inloggning, loggen och avsluta.
+        // Menyradsikon: visa SAI igen efter Esc, start vid inloggning, loggen och avsluta.
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Sai")
+        item.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "SAI")
         let menu = NSMenu()
         menu.delegate = self
-        let version = menu.addItem(withTitle: "Sai version \(Release.current)", action: nil, keyEquivalent: "")
+        let version = menu.addItem(withTitle: "SAI version \(Release.current)", action: nil, keyEquivalent: "")
         version.isEnabled = false
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Visa Sai", action: #selector(showFromMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Visa SAI", action: #selector(showFromMenu), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        let login = menu.addItem(withTitle: "Starta Sai vid inloggning", action: #selector(toggleLogin), keyEquivalent: "")
+        let login = menu.addItem(withTitle: "Starta SAI vid inloggning", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         loginMenuItem = login
         menu.addItem(withTitle: "Visa loggen", action: #selector(openLog), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Avsluta Sai", action: #selector(quit), keyEquivalent: "q").target = self
+        menu.addItem(withTitle: "Avsluta SAI", action: #selector(quit), keyEquivalent: "q").target = self
         item.menu = menu
         statusItem = item
     }
@@ -256,7 +256,7 @@ struct StageView: View {
                     .foregroundStyle(.white.opacity(0.92))
                     .transition(.opacity)
             }
-            Text("Säg ”Sai” när du behöver mig  ·  Esc döljer  ·  säg ”Sai, hej då” för att avsluta")
+            Text("Säg ”SAI” när du behöver mig  ·  Esc döljer  ·  säg ”SAI, hej då” för att avsluta")
                 .font(.system(size: 12, weight: .regular, design: .rounded))
                 .foregroundStyle(.white.opacity(0.28))
                 .padding(.top, 8)
@@ -445,7 +445,7 @@ final class OrbRenderer {
 
 // MARK: - App-ikonen
 
-/// Sai:s ikon: samma klot som animationen, i en mörk macOS-ruta. Ritas med `Sai --icon-png fil`.
+/// SAI:s ikon: samma klot som animationen, i en mörk macOS-ruta. Ritas med `SAI --icon-png fil`.
 struct IconView: View {
     let renderer: OrbRenderer
 

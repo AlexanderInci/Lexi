@@ -1,11 +1,11 @@
 import AppKit
 import Foundation
 
-/// Uppdateringar: frågar en gång om dygnet om det finns en nyare version av Sai.
+/// Uppdateringar: frågar en gång om dygnet om det finns en nyare version av SAI.
 ///
 /// Flödet läses från Info.plist-nyckeln `SUFeedURL` och har samma format som Sparkle
 /// (en appcast i RSS), så att samma flöde fungerar när Sparkle byggs in för själva installationen.
-/// Det här är Sai:s enda anrop över nätet. Inget om användaren skickas: bara en vanlig hämtning av flödet.
+/// Det här är SAI:s enda anrop över nätet. Inget om användaren skickas: bara en vanlig hämtning av flödet.
 enum Updater {
     struct Available {
         let version: String
@@ -14,7 +14,7 @@ enum Updater {
     }
 
     /// Adressen till flödet, t.ex. https://github.com/…/releases/latest/download/appcast.xml.
-    /// Tom tills Sai läggs ut på nätet.
+    /// Tom tills SAI läggs ut på nätet.
     static var feedURL: URL? {
         // Bara för test: SAI_FEED_URL=file:///…/appcast.xml
         if let test = ProcessInfo.processInfo.environment["SAI_FEED_URL"], let url = URL(string: test) { return url }
@@ -25,7 +25,7 @@ enum Updater {
 
     private static let lastCheckKey = "SAILastUpdateCheck"
 
-    /// Dags att fråga igen? Högst en gång per dygn, så att Sai inte stör eller använder nätet i onödan.
+    /// Dags att fråga igen? Högst en gång per dygn, så att SAI inte stör eller använder nätet i onödan.
     static var isDue: Bool {
         let last = UserDefaults.standard.double(forKey: lastCheckKey)
         return Date().timeIntervalSince1970 - last > 24 * 3600
@@ -35,7 +35,7 @@ enum Updater {
     static func check() async throws -> Available? {
         guard let feedURL else { return nil }
         var request = URLRequest(url: feedURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.setValue("Sai/\(Release.current)", forHTTPHeaderField: "User-Agent")
+        request.setValue("SAI/\(Release.current)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 { return nil }  // filer (test) har ingen statuskod
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
@@ -45,9 +45,9 @@ enum Updater {
         return newest
     }
 
-    /// Meningen Sai säger när det finns en ny version.
+    /// Meningen SAI säger när det finns en ny version.
     static func question(for update: Available) -> String {
-        var text = "Det finns en ny version av Sai, \(Release.spokenVersion(update.version))."
+        var text = "Det finns en ny version av SAI, \(Release.spokenVersion(update.version))."
         if let notes = update.notes, !notes.isEmpty { text += " Nytt: \(notes)" }
         return text + " Vill du att jag hämtar den? Säg ja eller nej."
     }
@@ -81,10 +81,10 @@ enum Updater {
     static var tools: [Tool] {
         [
             Tool(name: "check_for_updates",
-                 description: "Kollar om det finns en nyare version av Sai att hämta.",
+                 description: "Kollar om det finns en nyare version av SAI att hämta.",
                  arguments: "{}", risky: false, speaksResult: true) { _ in
                 guard feedURL != nil else {
-                    return "Jag kan inte söka efter uppdateringar än, eftersom Sai inte finns att ladda ner på nätet ännu. Du kör version \(Release.spokenVersion(Release.current))."
+                    return "Jag kan inte söka efter uppdateringar än, eftersom SAI inte finns att ladda ner på nätet ännu. Du kör version \(Release.spokenVersion(Release.current))."
                 }
                 switch checkBlocking() {
                 case .failure:
@@ -97,10 +97,10 @@ enum Updater {
                 }
             },
             Tool(name: "install_update",
-                 description: "Hämtar den nya versionen av Sai som check_for_updates hittade.",
+                 description: "Hämtar den nya versionen av SAI som check_for_updates hittade.",
                  arguments: "{}", risky: true, speaksResult: true,
                  confirmation: { _ in
-                     "Ska jag hämta Sai version \(Release.spokenVersion(pending?.version ?? "")) nu? Säg ja eller nej."
+                     "Ska jag hämta SAI version \(Release.spokenVersion(pending?.version ?? "")) nu? Säg ja eller nej."
                  },
                  precheck: { _, _ in
                      if pending == nil { throw ToolError("Jag har ingen ny version att hämta. Be mig kolla efter uppdateringar först.", asksUser: true) }
@@ -109,9 +109,9 @@ enum Updater {
                 return install(update)
             },
             Tool(name: "app_version",
-                 description: "Berättar vilken version av Sai som körs.",
+                 description: "Berättar vilken version av SAI som körs.",
                  arguments: "{}", risky: false, speaksResult: true) { _ in
-                "Jag är Sai version \(Release.spokenVersion(Release.current))."
+                "Jag är SAI version \(Release.spokenVersion(Release.current))."
             },
         ]
     }

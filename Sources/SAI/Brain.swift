@@ -29,7 +29,9 @@ struct AppleBrain: Brain {
 
     func next(system: String, conversation: String) async throws -> String {
         let session = LanguageModelSession(instructions: system)
-        return try await session.respond(to: conversation).content
+        // Kort och stadigt: svaret är ett litet JSON-steg, och en låg temperatur ger färre påhitt.
+        let options = GenerationOptions(temperature: 0.3, maximumResponseTokens: 300)
+        return try await session.respond(to: conversation, options: options).content
     }
 }
 
@@ -51,7 +53,7 @@ struct RuleBrain: Brain {
 
         if ["skapat dig", "skapade dig", "gjort dig", "ligger bakom dig", "äger dig", "kommer du ifrån", "vem är du"]
             .contains(where: lower.contains) {
-            return json(["say": "Jag heter Sai och är skapad av \(Identity.creator)."])
+            return json(["say": "Jag heter SAI och är skapad av \(Identity.creator)."])
         }
         if let name = after(["öppna ", "starta "], in: text) {
             return tool("open_app", ["name": name.capitalizedFirst])

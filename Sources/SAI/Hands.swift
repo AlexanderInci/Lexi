@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-/// Ett verktyg som Sai kan använda på datorn.
+/// Ett verktyg som SAI kan använda på datorn.
 struct Tool {
     let name: String
     let description: String
@@ -13,8 +13,8 @@ struct Tool {
     var speaksResult: Bool = false
     /// Egen fråga innan ett riskabelt verktyg körs, t.ex. vem ett mejl går till.
     var confirmation: (([String: String]) -> String)? = nil
-    /// Kontroll innan användaren tillfrågas, så att Sai inte frågar om något som ändå inte går.
-    /// Får även det som sagts och lästs i samtalet plus Sai:s minne, för att kunna kontrollera mot det.
+    /// Kontroll innan användaren tillfrågas, så att SAI inte frågar om något som ändå inte går.
+    /// Får även det som sagts och lästs i samtalet plus SAI:s minne, för att kunna kontrollera mot det.
     var precheck: ((_ args: [String: String], _ known: String) throws -> Void)? = nil
     /// För verktyg som bara ibland är riskabla, t.ex. ett klick på "Skicka" men inte på "Ny anteckning".
     var needsConfirmation: (([String: String]) -> Bool)? = nil
@@ -43,7 +43,7 @@ struct Hands {
                 guard let app = Hands.findApp(spoken) else { throw ToolError("Hittade inget program som heter \(spoken).") }
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-                // -g: starta i bakgrunden, Sai:s animation ligger kvar framför.
+                // -g: starta i bakgrunden, SAI:s animation ligger kvar framför.
                 process.arguments = ["-g", app.url.path]
                 try process.run()
                 process.waitUntilExit()
@@ -117,7 +117,7 @@ struct Hands {
                 return "Klart, jag skrev: \(text)."
             },
             Tool(name: "remember",
-                 description: "Sparar något i Sai:s minne. Använd BARA när användaren uttryckligen säger kom ihåg, spara eller glöm inte. Aldrig för hälsningar, frågor eller vanligt prat.",
+                 description: "Sparar något i SAI:s minne. Använd BARA när användaren uttryckligen säger kom ihåg, spara eller glöm inte. Aldrig för hälsningar, frågor eller vanligt prat.",
                  arguments: #"{"fact": "det som ska kommas ihåg, som en kort mening om användaren, t.ex. Användaren gillar kaffe"}"#,
                  risky: false, speaksResult: true,
                  precheck: { args, known in
@@ -138,15 +138,18 @@ struct Hands {
                 return count == 0 ? "Jag hittade inget sådant minne." : "Jag har glömt det."
             },
             Tool(name: "add_schedule",
-                 description: "Lägger in en händelse eller påminnelse i appen Kalender, och Sai säger till när tiden kommer. Använd för möten, bokningar och påminn mig.",
+                 description: "Lägger in en händelse eller påminnelse i appen Kalender, och SAI säger till när tiden kommer. Använd för möten, bokningar och påminn mig.",
                  arguments: #"{"time": "YYYY-MM-DD HH:mm, räknat från nuvarande tid", "text": "vad det gäller, kort, t.ex. Tandläkaren", "minutes": "hur länge, standard 60"}"#,
                  risky: false, speaksResult: true) { args in
                 let text = try Hands.require(args, "text")
                 guard let time = Schedule.parse(try Hands.require(args, "time")) else {
                     throw ToolError("Jag förstod inte tiden. Använd formatet år-månad-dag timme:minut.")
                 }
-                // Sai:s eget schema: för att kunna säga till med rösten när det är dags.
+                // SAI:s eget schema: för att kunna säga till med rösten när det är dags.
                 let needsCalendar = try Schedule.add(time: time, text: text)
+                if !needsCalendar {
+                    return "Det finns redan: \(text), \(Schedule.spoken(time)). Jag lade inte in det igen."
+                }
                 // Kalender-appen: så att det finns på riktigt, även i telefonen. Bara en gång per händelse.
                 do {
                     if needsCalendar {
@@ -210,14 +213,55 @@ struct Hands {
                 formatter.dateFormat = "EEEE d MMMM, 'klockan' HH:mm"
                 return "Det är \(formatter.string(from: Date()))."
             },
-        ] + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool] + Updater.tools
+        ] + [Knowledge.tool] + MailTools.tools + AppControl.tools + [LoginItem.tool, Setup.tool] + Updater.tools
     }
 
     func tool(named name: String) -> Tool? { tools.first { $0.name == name } }
 
     /// Beskrivning av verktygen som hjärnan får läsa.
-    var catalog: String {
-        tools.map { "- \($0.name): \($0.description) Argument: \($0.arguments)" }.joined(separator: "\n")
+    var catalog: String { catalog(of: tools) }
+
+    private func catalog(of list: [Tool]) -> String {
+        list.map { "- \($0.name): \($0.description) Argument: \($0.arguments)" }.joined(separator: "\n")
+    }
+
+    /// Verktygsgrupper och orden som väcker dem. Hjärnan får bara de verktyg som passar det som sades:
+    /// en kortare instruktion gör varje tankesteg snabbare och minskar risken att fel verktyg väljs.
+    private static let groups: [(words: [String], tools: [String])] = [
+        (["mejl", "mail", "mejla", "maila", "e-post", "epost", "inkorg", "skicka", "svara", "utkast", "brev", "adress", "snabel"],
+         ["send_email", "draft_email", "list_emails", "search_email", "read_email"]),
+        (["kalender", "påminn", "boka", "möte", "schema", "imorgon", "i morgon", "idag", "i dag", "vecka", "klockan",
+          "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag", "datum", "händelse", "tid "],
+         ["add_schedule", "list_schedule"]),
+        (["fil", "mapp", "dokument", "skrivbord", "nedladd", "hämtade", "släng", "papperskorg", "radera", "ta bort",
+          "hitta", "pdf", "bild", "foto", "ordna", "flytta", "öppna"],
+         ["find_file", "open_file", "list_folder", "create_folder", "move_to_trash"]),
+        (["program", "app", "klicka", "meny", "fönster", "skriv in", "skriv i", "tryck", "knapp", "inställning", "safari",
+          "musik", "spotify", "finder", "systeminställningar", "sök efter", "spela", "öppna"],
+         ["look_at_app", "click_in_app", "type_in_app", "use_menu"]),
+        (["anteckning", "notera", "skriv ner", "lapp"], ["create_note"]),
+        (["glöm", "minne", "minns"], ["forget"]),
+        (["version", "uppdater", "inloggning", "när datorn startar", "tillstånd", "behörighet", "åtkomst", "tillgång"],
+         ["start_at_login", "grant_permissions", "check_for_updates", "install_update", "app_version"]),
+    ]
+    /// Alltid med: billiga och ofta användbara.
+    private static let base = ["current_time", "open_app", "search_knowledge", "remember"]
+
+    /// Verktygen som passar det användaren sa nyss och de verktyg som redan används i samtalet.
+    /// Passar ingen grupp får hjärnan alla verktyg, så att inget blir omöjligt.
+    func catalog(for recent: String) -> String {
+        let text = " " + recent.lowercased() + " "
+        var names = Set(Hands.base)
+        var matched = false
+        for group in Hands.groups where group.words.contains(where: { text.contains($0) }) {
+            names.formUnion(group.tools)
+            matched = true
+        }
+        for tool in tools where text.contains("använder \(tool.name)") {
+            if let group = Hands.groups.first(where: { $0.tools.contains(tool.name) }) { names.formUnion(group.tools) }
+        }
+        if !matched { return catalog }
+        return catalog(of: tools.filter { names.contains($0.name) })
     }
 
     /// Kör ett AppleScript med argument (som aldrig tolkas som kod) och returnerar utskriften.
@@ -238,7 +282,7 @@ struct Hands {
         let collected = OutputBox()
         let reader = Thread { collected.set(output.fileHandleForReading.readDataToEndOfFile()) }
         reader.start()
-        // Ett program som inte svarar, eller en tillståndsfråga som ingen besvarar, får inte låsa Sai.
+        // Ett program som inte svarar, eller en tillståndsfråga som ingen besvarar, får inte låsa SAI.
         let deadline = Date().addingTimeInterval(30)
         while process.isRunning {
             if Interrupt.requested || Date() > deadline {
@@ -255,7 +299,7 @@ struct Hands {
             let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             print("  [osascript] \(message.trimmingCharacters(in: .whitespacesAndNewlines))")
             if message.contains("-1743") || message.contains("Not authorized") {
-                throw ToolError("Jag har inte tillåtelse att styra det programmet. Säg Sai, ge dig tillstånd, så går vi igenom det.", asksUser: true)
+                throw ToolError("Jag har inte tillåtelse att styra det programmet. Säg SAI, ge dig tillstånd, så går vi igenom det.", asksUser: true)
             }
             throw ToolError("Det gick inte att göra det i programmet.")
         }

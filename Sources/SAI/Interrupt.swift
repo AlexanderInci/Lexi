@@ -1,6 +1,6 @@
 import Foundation
 
-/// Avbrott: användaren sa "Sai, avbryt" medan Sai tänkte, eller uppgiften tog för lång tid.
+/// Avbrott: användaren sa "SAI, avbryt" medan SAI tänkte, eller uppgiften tog för lång tid.
 /// Agenten och verktygen kollar flaggan och slutar så fort de kan.
 enum Interrupt {
     enum Reason { case user, timeout }
@@ -13,6 +13,6 @@ enum Interrupt {
     static var current: Reason? { lock.lock(); defer { lock.unlock() }; return reason }
     static var requested: Bool { current != nil }
 
-    /// Längsta tid en uppgift får ta innan Sai ger upp och säger det.
+    /// Längsta tid en uppgift får ta innan SAI ger upp och säger det.
     static let taskLimit: TimeInterval = 90
 }

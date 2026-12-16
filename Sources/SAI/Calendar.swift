@@ -2,7 +2,7 @@ import EventKit
 import Foundation
 
 /// Kalender: skriver händelser i appen Kalender (macOS egen kalender, synkas med iCloud m.fl.).
-/// Sai ber bara om att få *skriva* i kalendern, inte läsa den: minsta möjliga åtkomst.
+/// SAI ber bara om att få *skriva* i kalendern, inte läsa den: minsta möjliga åtkomst.
 enum CalendarWriter {
     private static let store = EKEventStore()
 
@@ -24,7 +24,7 @@ enum CalendarWriter {
         try store.save(event, span: .thisEvent)
     }
 
-    /// Har Sai rätt att skriva? Frågar användaren första gången.
+    /// Har SAI rätt att skriva? Frågar användaren första gången.
     private static func hasAccess() throws -> Bool {
         switch EKEventStore.authorizationStatus(for: .event) {
         case .writeOnly, .fullAccess:

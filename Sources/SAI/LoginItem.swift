@@ -1,6 +1,6 @@
 import ServiceManagement
 
-/// Starta Sai automatiskt när användaren loggar in, via macOS egen lista över inloggningsobjekt
+/// Starta SAI automatiskt när användaren loggar in, via macOS egen lista över inloggningsobjekt
 /// (Systeminställningar > Allmänt > Inloggningsobjekt).
 enum LoginItem {
     static var isOn: Bool { SMAppService.mainApp.status == .enabled }
@@ -31,7 +31,7 @@ enum LoginItem {
 
     static var tool: Tool {
         Tool(name: "start_at_login",
-             description: "Slår på eller av att Sai startar automatiskt när datorn startar eller användaren loggar in.",
+             description: "Slår på eller av att SAI startar automatiskt när datorn startar eller användaren loggar in.",
              arguments: #"{"on": "ja eller nej"}"#,
              risky: false, speaksResult: true) { args in
             let value = (args["on"] ?? "ja").lowercased()
