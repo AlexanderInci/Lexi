@@ -4,17 +4,21 @@ import Foundation
 /// Lätta frågor går som förut till den lilla, snabba modellen. Den stora laddas ner i bakgrunden
 /// första gången en svår fråga kommer, och ligger sedan kvar på datorn.
 enum DeepThinking {
-    /// Största modell som får plats bredvid allt annat: med 32 GB eller mer en blandmodell (26B, 4B aktiva),
-    /// annars Qwen3.5-9B (cirka 5,6 GB). I våra tester valde Qwen verktyg rätt oftare och svarade
-    /// snabbare än Gemma 3 12B, som Lexi använde förut.
+    /// Största modell som får plats bredvid allt annat:
+    /// - 32 GB eller mer: Gemma 4, en blandmodell (26B, 4B aktiva).
+    /// - 24 GB: gpt-oss-20b från OpenAI (cirka 12 GB), en blandmodell (21B, cirka 3,6B aktiva): stor men snabb.
+    /// - Mindre: Qwen3.5-9B (cirka 6 GB).
     static var modelID: String {
-        ProcessInfo.processInfo.physicalMemory >= 32 * 1_073_741_824
-            ? "mlx-community/gemma-4-26b-a4b-it-4bit"
-            : "mlx-community/Qwen3.5-9B-4bit"
+        let gigabytes = ProcessInfo.processInfo.physicalMemory / 1_073_741_824
+        if gigabytes >= 32 { return "mlx-community/gemma-4-26b-a4b-it-4bit" }
+        if gigabytes >= 24 { return "mlx-community/gpt-oss-20b-MXFP4-Q8" }
+        return "mlx-community/Qwen3.5-9B-4bit"
     }
 
-    /// Stora hjärnor som tidigare versioner laddade ner. Avinstallationen tar bort dem också.
-    static let earlierModelIDs = ["mlx-community/gemma-3-12b-it-4bit"]
+    /// Stora hjärnor som Lexi kan ha laddat ner förut, med en annan version eller mer minne.
+    /// Avinstallationen tar bort dem också.
+    static let earlierModelIDs = ["mlx-community/gemma-3-12b-it-4bit", "mlx-community/gemma-4-26b-a4b-it-4bit",
+                                  "mlx-community/gpt-oss-20b-MXFP4-Q8", "mlx-community/Qwen3.5-9B-4bit"]
 
     enum State { case notStarted, loading, ready, failed }
 

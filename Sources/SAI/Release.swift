@@ -6,11 +6,12 @@ import Foundation
 /// Ny version: höj `current` och `build`, och lägg till en rad överst i `notes`
 /// med en kort mening som Lexi kan säga högt.
 enum Release {
-    static let current = "0.8"
-    static let build = 17
+    static let current = "0.8.1"
+    static let build = 18
 
     /// Nyheter per version, nyast först. Skrivs för att läsas upp.
     static let notes: [(version: String, spoken: String)] = [
+        ("0.8.1", "På datorer med 24 gigabyte minne har jag fått en större och smartare hjärna för svåra frågor."),
         ("0.8", "Jag sorterar nu det vi gör i ämnesmappar i Dokument, Lexi, Ämnen. Säg Lexi, jag vill bifoga en fil, så öppnar jag en ruta där du väljer filer, och jag lägger dem i rätt mapp. Efter varje samtal skriver jag en kort sammanfattning, så att jag minns vad vi pratade om."),
         ("0.7.4", "Jag väntar tre sekunder innan jag börjar tänka, så du hinner fortsätta din mening. Medan jag tänker kan du lägga till något, till exempel: Vet du vad, eller: Jag vill lägga till att. Då tänker jag om med allt du har sagt."),
         ("0.7.3", "Jag ser nu att full diskåtkomst är påslagen i macOS 27, så jag frågar inte efter den vid varje start."),

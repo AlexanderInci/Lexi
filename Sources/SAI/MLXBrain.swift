@@ -29,7 +29,15 @@ final class MLXBrain: Brain {
     }
 
     func next(system: String, conversation: String) async throws -> String {
-        let session = LanguageModelSession(model: model, instructions: system)
-        return try await session.respond(to: conversation).content
+        // gpt-oss gör ibland ett eget funktionsanrop i stället för att skriva JSON. MLX tar bort sådana anrop,
+        // så svaret blir tomt. Försök då igen och påminn om att svaret ska vara text.
+        let reminder = "\n\n(Skriv svaret som JSON-text i ditt slutsvar. Gör inga funktionsanrop.)"
+        for attempt in 0..<2 {
+            let session = LanguageModelSession(model: model, instructions: system)
+            let answer = try await session.respond(to: attempt == 0 ? conversation : conversation + reminder).content
+            if !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return answer }
+            if Task.isCancelled { break }
+        }
+        return ""
     }
 }

@@ -20,7 +20,7 @@ enum Uninstall {
         let saved = (try? FileManager.default.contentsOfDirectory(at: SAIFolders.root, includingPropertiesForKeys: nil)) ?? []
         items += saved.filter { $0.lastPathComponent != Topics.root.lastPathComponent }
         // De nedladdade hjärnorna (MLX-modeller).
-        for model in [DeepThinking.modelID, MLXBrain.defaultModel] + DeepThinking.earlierModelIDs {
+        for model in Set([DeepThinking.modelID, MLXBrain.defaultModel] + DeepThinking.earlierModelIDs) {
             items.append(home.appendingPathComponent(".cache/huggingface/hub/models--" + model.replacingOccurrences(of: "/", with: "--")))
         }
         return items.filter { FileManager.default.fileExists(atPath: $0.path) }
